@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131a" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<title>티앤리 동탄호수점 사장님</title>
+<link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <h1>티앤리 <small>동탄호수점</small></h1>
+    <p>사장님 화면</p>
+  </div>
+
+  <!-- 로그인 -->
+  <section class="step" id="loginBox" hidden>
+    <h2>사장님 로그인</h2>
+    <form id="loginForm" class="col">
+      <label class="field"><span>비밀번호</span><input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">로그인</button>
+      <div class="status" id="loginStatus" hidden></div>
+    </form>
+  </section>
+
+  <div id="ownerView" class="wrap" style="max-width:none" hidden>
+    <!-- 전화 예약: 음성 -->
+    <section class="step" id="voiceBox">
+      <h2>📞 전화 예약 음성 입력</h2>
+      <p class="hint">버튼을 누르고 통화 내용을 말하세요. 말한 내용이 아래 칸에 글자로 들어가요.</p>
+      <button class="btn" id="micBtn" type="button">🎤 음성으로 채우기</button>
+      <p class="interim" id="interim" aria-live="polite"></p>
+      <label class="field"><span>통화 내용</span>
+        <textarea id="callText" maxlength="4000" placeholder="예: 내일 오후 2시 김민지 손님 젤네일, 원장님으로. 번호 010-1234-5678"></textarea>
+      </label>
+      <div class="row-btns">
+        <button class="btn ghost" id="openForm" type="button">예약 칸 열기</button>
+        <button class="btn" id="autoBtn" type="button" disabled title="3단계에서 연결해요">AI로 자동 채우기 (3단계)</button>
+      </div>
+      <div class="status" id="voiceStatus" hidden></div>
+    </section>
+
+    <!-- 전화 예약 입력 양식 (손님 화면과 같은 양식) -->
+    <div id="formBox" class="wrap" style="max-width:none" hidden>
+      <div class="status info">📞 전화 예약 입력 중이에요. 저장하면 손님 휴대폰으로 예약 문자가 나가요.</div>
+      <section class="step"><h2><span class="n">1</span> 시술 <span class="pick" id="pickMenu"></span></h2><div class="grid" id="menuGrid"></div></section>
+      <section class="step"><h2><span class="n">2</span> 선생님 <span class="pick" id="pickDesigner"></span></h2><div class="grid" id="designerGrid"></div></section>
+      <section class="step"><h2><span class="n">3</span> 날짜 <span class="pick" id="pickDate"></span></h2><div class="days" id="dayRow"></div></section>
+      <section class="step"><h2><span class="n">4</span> 시간 <span class="pick" id="pickTime"></span></h2><div class="times" id="timeGrid"></div><p class="hint" id="timeHint"></p></section>
+      <section class="step">
+        <h2><span class="n">5</span> 손님 정보</h2>
+        <div class="two">
+          <label class="field"><span>이름</span><input id="custName" maxlength="20"></label>
+          <label class="field"><span>휴대폰 번호</span><input id="custPhone" type="tel" inputmode="numeric" maxlength="13"></label>
+        </div>
+        <label class="field"><span>요청사항</span><textarea id="custMemo" maxlength="200"></textarea></label>
+        <label class="check"><input type="checkbox" id="agree"><span>전화로 손님에게 이름·번호 수집과 예약 문자 수신 동의를 받았어요.</span></label>
+      </section>
+      <section class="step">
+        <h2>예약 내용 확인</h2>
+        <dl class="summary" id="summary"></dl>
+        <div class="row-btns">
+          <button class="btn ghost" id="closeForm" type="button">닫기</button>
+          <button class="btn" id="bookBtn" disabled>예약하기</button>
+        </div>
+        <div class="status" id="bookStatus" hidden></div>
+      </section>
+    </div>
+
+    <!-- 예약 장부 -->
+    <section class="step">
+      <div class="ledger-top">
+        <h2 id="ledgerTitle"></h2>
+        <button class="btn small ghost" id="logoutBtn" type="button">로그아웃</button>
+      </div>
+      <div class="days" id="ownerDayRow"></div>
+      <div class="stats" id="stats"></div>
+      <div class="status" id="ownerStatus" hidden></div>
+      <div id="ledger" class="col"></div>
+    </section>
+
+    <section class="step" id="smsBox" hidden>
+      <h2>보낸 문자 <span class="pick"><button class="btn small ghost" id="closeSms" type="button">닫기</button></span></h2>
+      <div id="smsList" class="col"></div>
+    </section>
+  </div>
+</div>
+
+<script src="/static/booking-form.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let ownerDate = null;
+let bookings = [];
+let counts = {};
+let smsFor = null;
+let formStarted = false;
+
+function showStatus(el, kind, text) { el.className = "status " + kind; el.textContent = text; el.hidden = false; }
+
+async function api(path, options = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin(); throw new Error(data.error || "로그인이 필요해요."); }
+  if (!r.ok) throw new Error(data.error || "요청을 처리하지 못했어요.");
+  return data;
+}
+
+// ===== 로그인 =====
+function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; }
+async function showOwner() {
+  $("loginBox").hidden = true;
+  $("ownerView").hidden = false;
+  if (!formStarted) {
+    formStarted = true;
+    await BookingForm.start({
+      endpoint: "/api/owner/bookings",
+      onDone(result) {
+        showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
+        closeForm();
+        $("callText").value = "";
+        loadLedger();
+      }
+    });
+  }
+  loadLedger();
+}
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/api/owner/login", { method: "POST", body: JSON.stringify({ password: $("password").value }) });
+    $("password").value = "";
+    $("loginStatus").hidden = true;
+    showOwner();
+  } catch (err) { showStatus($("loginStatus"), "err", err.message); }
+});
+$("logoutBtn").addEventListener("click", async () => { await api("/api/owner/logout", { method: "POST" }).catch(() => {}); showLogin(); });
+
+// ===== 음성으로 채우기 (아이폰 사파리·갤럭시 크롬: 버튼 한 번에 바로 듣기) =====
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+let listening = false;
+
+function setListening(on) {
+  listening = on;
+  $("micBtn").textContent = on ? "⏹ 다 말했어요" : "🎤 음성으로 채우기";
+  $("micBtn").classList.toggle("listening", on);
+  if (!on) $("interim").textContent = "";
+}
+
+if (!Recognition) {
+  $("micBtn").disabled = true;
+  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시는 크롬에서 열어 주세요.");
+} else {
+  rec = new Recognition();
+  rec.lang = "ko-KR";
+  rec.interimResults = true;  // 말하는 동안 미리보기
+  rec.continuous = true;      // 잠깐 쉬어도 계속 듣기
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) {
+        const ta = $("callText");
+        ta.value = (ta.value ? ta.value.trimEnd() + " " : "") + r[0].transcript.trim();
+      } else interim += r[0].transcript;
+    }
+    $("interim").textContent = interim;
+  };
+  rec.onerror = e => {
+    const msg = {
+      "not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
+      "service-not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
+      "no-speech": "목소리가 들리지 않았어요. 다시 눌러서 말해 주세요.",
+      "audio-capture": "마이크를 찾지 못했어요.",
+      "network": "인터넷 연결을 확인해 주세요."
+    }[e.error];
+    if (msg) showStatus($("voiceStatus"), "err", msg);
+  };
+  rec.onend = () => setListening(false);
+  $("micBtn").addEventListener("click", () => {
+    if (listening) { rec.stop(); return; }
+    $("voiceStatus").hidden = true;
+    try { rec.start(); setListening(true); }
+    catch (err) { setListening(false); }
+  });
+}
+
+// ===== 전화 예약 양식 =====
+function openForm() {
+  BookingForm.reset();
+  if (ownerDate) {
+    const day = BookingForm.getConfig().days.find(d => d.date === ownerDate);
+    if (day && !day.closed) BookingForm.fill({ date: ownerDate });
+  }
+  $("formBox").hidden = false;
+  $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function closeForm() { $("formBox").hidden = true; }
+$("openForm").addEventListener("click", openForm);
+$("closeForm").addEventListener("click", closeForm);
+
+// ===== 예약 장부 =====
+async function loadLedger() {
+  const cfg = BookingForm.getConfig();
+  if (!ownerDate && cfg) ownerDate = cfg.days[0].date;
+  try {
+    const data = await api("/api/owner/bookings?date=" + encodeURIComponent(ownerDate || ""));
+    ownerDate = data.date;
+    bookings = data.bookings;
+    counts = data.counts || {};
+    renderLedger();
+    renderSms();
+  } catch (e) { if (!$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
+}
+
+function tag(text, cls) { const s = document.createElement("span"); s.className = "tag " + (cls || ""); s.textContent = text; return s; }
+
+function renderLedger() {
+  const cfg = BookingForm.getConfig();
+  const day = cfg.days.find(d => d.date === ownerDate);
+  $("ledgerTitle").textContent = (day ? day.label : ownerDate) + " 예약";
+
+  const row = $("ownerDayRow"); row.innerHTML = "";
+  for (const d of cfg.days) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "day"; b.style.width = "64px";
+    b.setAttribute("aria-pressed", String(ownerDate === d.date));
+    const w = document.createElement("small"); w.textContent = d.closed ? "휴무" : `${d.weekday} · ${counts[d.date] || 0}건`;
+    const n = document.createElement("b"); n.textContent = d.day;
+    b.append(w, n);
+    b.addEventListener("click", () => { ownerDate = d.date; loadLedger(); });
+    row.append(b);
+  }
+
+  const live = bookings.filter(b => b.status === "booked");
+  const menuPrice = id => (cfg.menu.find(m => m.id === id) || { price: 0 }).price;
+  const sales = live.reduce((s, b) => s + menuPrice(b.menu), 0);
+  const stats = $("stats"); stats.innerHTML = "";
+  for (const [k, v] of [["예약", live.length + "건"], ["예상 매출", sales.toLocaleString("ko-KR") + "원"], ["전화 예약", live.filter(b => b.source === "phone").length + "건"]]) {
+    const s = document.createElement("span"); s.className = "stat"; s.textContent = k;
+    const bb = document.createElement("b"); bb.textContent = v; s.append(bb); stats.append(s);
+  }
+
+  const ledger = $("ledger"); ledger.innerHTML = "";
+  if (day && day.closed) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "휴무일이에요."; ledger.append(p); return; }
+  for (const d of cfg.designers) {
+    const h = document.createElement("h3"); h.textContent = d.name; ledger.append(h);
+    const mine = bookings.filter(b => b.designer === d.id);
+    if (!mine.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "예약 없음"; ledger.append(p); continue; }
+    for (const b of mine) ledger.append(card(b));
+  }
+}
+
+function confirmButton(label, confirmLabel, cls, action) {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn small " + cls; btn.textContent = label;
+  let armed = false;
+  btn.addEventListener("click", async () => {
+    if (!armed) { armed = true; btn.textContent = confirmLabel; return; }
+    btn.disabled = true;
+    await action();
+  });
+  return btn;
+}
+
+function card(b) {
+  const el = document.createElement("div");
+  el.className = "card" + (b.status === "canceled" ? " canceled" : "");
+  const top = document.createElement("div"); top.className = "card-top";
+  const t = document.createElement("span"); t.className = "t"; t.textContent = b.time_label;
+  const who = document.createElement("span"); who.className = "who"; who.textContent = b.name;
+  top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
+  if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
+  const meta = document.createElement("div"); meta.className = "meta";
+  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.memo ? ` · 요청: ${b.memo}` : "");
+  const row = document.createElement("div"); row.className = "row";
+
+  const smsBtn = document.createElement("button");
+  smsBtn.type = "button"; smsBtn.className = "btn small ghost"; smsBtn.textContent = `보낸 문자 ${b.messages.length}`;
+  smsBtn.addEventListener("click", () => showSms(b.id));
+  row.append(smsBtn);
+
+  if (b.status === "booked") {
+    const remind = document.createElement("button");
+    remind.type = "button"; remind.className = "btn small ghost"; remind.textContent = "알림 문자 보내기";
+    remind.addEventListener("click", async () => {
+      try { await api(`/api/owner/bookings/${b.id}/remind`, { method: "POST" }); showStatus($("ownerStatus"), "ok", "알림 문자를 보냈어요."); smsFor = b.id; await loadLedger(); }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+    });
+    row.append(remind, confirmButton("예약 취소", "정말 취소할까요?", "danger", async () => {
+      try { await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" }); showStatus($("ownerStatus"), "ok", `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.`); smsFor = b.id; }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+  } else {
+    row.append(confirmButton("기록 삭제", "정말 삭제할까요?", "danger", async () => {
+      try { await api(`/api/owner/bookings/${b.id}`, { method: "DELETE" }); showStatus($("ownerStatus"), "ok", "기록을 삭제했어요."); }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+  }
+  el.append(top, meta, row);
+  return el;
+}
+
+function showSms(id) { smsFor = id; renderSms(); $("smsBox").scrollIntoView({ behavior: "smooth", block: "start" }); }
+$("closeSms").addEventListener("click", () => { smsFor = null; renderSms(); });
+function renderSms() {
+  const b = bookings.find(x => x.id === smsFor);
+  if (!b) { $("smsBox").hidden = true; return; }
+  $("smsBox").hidden = false;
+  const list = $("smsList"); list.innerHTML = "";
+  for (const m of b.messages) {
+    const ph = document.createElement("div"); ph.className = "phone";
+    const from = document.createElement("span"); from.className = "from";
+    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림" }[m.kind] || "문자") + (m.status === "practice" ? " · 연습(실제 발송 안 함)" : "");
+    const bub = document.createElement("div"); bub.className = "bubble"; bub.textContent = m.text;
+    const st = document.createElement("span"); st.className = "stamp"; st.textContent = m.sent_at.replace("T", " ").slice(0, 16);
+    ph.append(from, bub, st);
+    list.append(ph);
+  }
+}
+
+// ===== 시작 =====
+(async () => {
+  const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({ owner: false }));
+  if (me.owner) showOwner(); else showLogin();
+})();
+</script>
+</body>
+</html>

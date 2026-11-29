@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131a" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<title>티앤리 동탄호수점 예약</title>
+<link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <h1 id="shopName">티앤리 <small>동탄호수점</small></h1>
+    <p>네일 · 속눈썹 · 왁싱 · 매일 10:00–20:00</p>
+  </div>
+
+  <div id="bookView" class="wrap" style="max-width:none">
+    <section class="step">
+      <h2><span class="n">1</span> 시술 고르기 <span class="pick" id="pickMenu"></span></h2>
+      <div class="grid" id="menuGrid"></div>
+    </section>
+    <section class="step">
+      <h2><span class="n">2</span> 선생님 고르기 <span class="pick" id="pickDesigner"></span></h2>
+      <div class="grid" id="designerGrid"></div>
+    </section>
+    <section class="step">
+      <h2><span class="n">3</span> 날짜 고르기 <span class="pick" id="pickDate"></span></h2>
+      <div class="days" id="dayRow"></div>
+    </section>
+    <section class="step">
+      <h2><span class="n">4</span> 시간 고르기 <span class="pick" id="pickTime"></span></h2>
+      <div class="times" id="timeGrid"></div>
+      <p class="hint" id="timeHint">시술, 선생님, 날짜를 먼저 골라 주세요.</p>
+    </section>
+    <section class="step">
+      <h2><span class="n">5</span> 예약자 정보</h2>
+      <label class="field"><span>이름</span><input id="custName" maxlength="20" autocomplete="name" placeholder="홍길동"></label>
+      <label class="field"><span>휴대폰 번호 (예약 문자를 받을 번호)</span><input id="custPhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678"></label>
+      <label class="field"><span>요청사항 (선택)</span><textarea id="custMemo" maxlength="200" placeholder="예: 연장 원해요, 원하는 디자인 사진 있어요"></textarea></label>
+      <label class="check"><input type="checkbox" id="agree"><span>예약 확인을 위해 이름과 휴대폰 번호를 수집하고, 예약 안내 문자를 받는 데 동의해요. (예약일로부터 3개월 뒤 파기)</span></label>
+    </section>
+    <section class="step">
+      <h2>예약 내용 확인</h2>
+      <dl class="summary" id="summary"></dl>
+      <button class="btn" id="bookBtn" disabled>예약하기</button>
+      <div class="status" id="bookStatus" hidden></div>
+    </section>
+  </div>
+
+  <div id="doneView" class="wrap" style="max-width:none" hidden>
+    <section class="step">
+      <h2>예약이 완료됐어요 🎉</h2>
+      <p class="hint">아래 내용으로 예약 확인 문자를 보내드렸어요.</p>
+      <div class="phone">
+        <span class="from" id="doneTo"></span>
+        <div class="bubble" id="doneSms"></div>
+        <span class="stamp">방금 전</span>
+      </div>
+      <button class="btn ghost" id="againBtn">처음으로</button>
+    </section>
+  </div>
+</div>
+
+<script src="/static/booking-form.js"></script>
+<script>
+// 손님 화면: 공통 예약 양식(booking-form.js)을 '손님' 모드로 띄워요
+BookingForm.start({
+  endpoint: "/api/bookings",
+  onDone(result, phone) {
+    document.getElementById("doneTo").textContent = "받는 사람: " + phone;
+    document.getElementById("doneSms").textContent = result.sms;
+    document.getElementById("bookView").hidden = true;
+    document.getElementById("doneView").hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+});
+document.getElementById("againBtn").addEventListener("click", () => {
+  BookingForm.reset();
+  document.getElementById("doneView").hidden = true;
+  document.getElementById("bookView").hidden = false;
+});
+</script>
+</body>
+</html>
