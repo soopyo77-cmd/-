@@ -1,50 +1,163 @@
-"""예약 장부(데이터베이스). 파이썬에 기본으로 들어 있는 SQLite를 써요."""
+"""예약 장부(데이터베이스).
+
+- 내 컴퓨터에서 연습할 때: 파이썬에 들어 있는 SQLite 파일(salon.db)을 써요.
+- 버셀에 올렸을 때: 환경변수 DATABASE_URL이 있으면 인터넷 데이터베이스(Postgres, 예: Neon)를 써요.
+  버셀은 서버를 잠깐 켰다 끄는 방식이라 파일에 저장하면 예약이 사라지기 때문이에요.
+
+코드의 다른 부분은 어떤 데이터베이스인지 몰라도 되도록, 아래 DB 클래스가 차이를 감춰줘요.
+"""
 
 import os
 import sqlite3
 
-SCHEMA = """
+# "end"는 Postgres에서 특별한 단어라서 항상 따옴표로 감싸요
+SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS bookings (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    date        TEXT    NOT NULL,   -- 예약 날짜 '2026-12-01'
-    start       INTEGER NOT NULL,   -- 시작 시각(분) 840 = 오후 2시
-    end         INTEGER NOT NULL,   -- 끝나는 시각(분)
+    date        TEXT    NOT NULL,
+    start       INTEGER NOT NULL,
+    "end"       INTEGER NOT NULL,
     designer    TEXT    NOT NULL,
     menu        TEXT    NOT NULL,
     name        TEXT    NOT NULL,
     phone       TEXT    NOT NULL,
     memo        TEXT    NOT NULL DEFAULT '',
-    source      TEXT    NOT NULL,   -- 'online'(손님이 직접) / 'phone'(전화 예약)
-    status      TEXT    NOT NULL,   -- 'booked'(예약됨) / 'canceled'(취소)
+    source      TEXT    NOT NULL,
+    status      TEXT    NOT NULL,
     created_at  TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date);
-
 CREATE TABLE IF NOT EXISTS messages (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     booking_id  INTEGER NOT NULL,
-    kind        TEXT    NOT NULL,   -- 'confirm' / 'cancel' / 'remind'
+    kind        TEXT    NOT NULL,
     phone       TEXT    NOT NULL,
     text        TEXT    NOT NULL,
-    status      TEXT    NOT NULL,   -- 'practice'(연습: 실제로 안 보냄) / 'sent' / 'failed'
+    status      TEXT    NOT NULL,
     sent_at     TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id);
 """
 
+SCHEMA_POSTGRES = [
+    """CREATE TABLE IF NOT EXISTS bookings (
+        id          BIGSERIAL PRIMARY KEY,
+        date        TEXT    NOT NULL,
+        start       INTEGER NOT NULL,
+        "end"       INTEGER NOT NULL,
+        designer    TEXT    NOT NULL,
+        menu        TEXT    NOT NULL,
+        name        TEXT    NOT NULL,
+        phone       TEXT    NOT NULL,
+        memo        TEXT    NOT NULL DEFAULT '',
+        source      TEXT    NOT NULL,
+        status      TEXT    NOT NULL,
+        created_at  TEXT    NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date)",
+    """CREATE TABLE IF NOT EXISTS messages (
+        id          BIGSERIAL PRIMARY KEY,
+        booking_id  BIGINT  NOT NULL,
+        kind        TEXT    NOT NULL,
+        phone       TEXT    NOT NULL,
+        text        TEXT    NOT NULL,
+        status      TEXT    NOT NULL,
+        sent_at     TEXT    NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id)",
+]
 
-def db_path():
+# 예약 장부를 잠글 때 쓰는 번호 (아무 숫자나 괜찮아요, 늘 같은 숫자면 돼요)
+BOOKING_LOCK_ID = 20261201
+
+
+def database_url():
+    # 버셀 + Neon은 보통 DATABASE_URL 또는 POSTGRES_URL이라는 이름으로 주소를 넣어줘요
+    return os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+
+
+def sqlite_path():
     return os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "salon.db"))
 
 
+class DB:
+    """SQLite와 Postgres를 같은 방법으로 쓰게 해주는 작은 도우미."""
+
+    def __init__(self):
+        url = database_url()
+        self.postgres = bool(url)
+        if self.postgres:
+            import psycopg
+            from psycopg.rows import dict_row
+            self.conn = psycopg.connect(url, autocommit=True, row_factory=dict_row, connect_timeout=10)
+        else:
+            self.conn = sqlite3.connect(sqlite_path(), isolation_level=None, timeout=10)
+            self.conn.row_factory = sqlite3.Row
+        self.in_transaction = False
+
+    def _sql(self, sql):
+        # SQLite는 ? 를, Postgres는 %s 를 써서 값을 넣어요
+        return sql.replace("?", "%s") if self.postgres else sql
+
+    def execute(self, sql, params=()):
+        return self.conn.execute(self._sql(sql), params)
+
+    def fetchall(self, sql, params=()):
+        return [dict(r) for r in self.execute(sql, params).fetchall()]
+
+    def fetchone(self, sql, params=()):
+        r = self.execute(sql, params).fetchone()
+        return dict(r) if r else None
+
+    def insert(self, sql, params=()):
+        """새 줄을 넣고, 그 줄의 번호(id)를 돌려줘요."""
+        if self.postgres:
+            return self.execute(sql + " RETURNING id", params).fetchone()["id"]
+        return self.execute(sql, params).lastrowid
+
+    def begin_locked(self):
+        """예약 장부를 잠그고 시작해요. 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약돼요."""
+        if self.postgres:
+            self.conn.execute("BEGIN")
+            self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (BOOKING_LOCK_ID,))
+        else:
+            self.conn.execute("BEGIN IMMEDIATE")
+        self.in_transaction = True
+
+    def commit(self):
+        if self.in_transaction:
+            self.conn.execute("COMMIT")
+            self.in_transaction = False
+
+    def rollback(self):
+        if self.in_transaction:
+            self.conn.execute("ROLLBACK")
+            self.in_transaction = False
+
+    def close(self):
+        self.rollback()
+        self.conn.close()
+
+
 def connect():
-    # isolation_level=None: 우리가 직접 BEGIN/COMMIT으로 묶어서 관리해요
-    conn = sqlite3.connect(db_path(), isolation_level=None, timeout=10)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return DB()
+
+
+_initialized = False
 
 
 def init_db():
-    conn = connect()
-    conn.executescript(SCHEMA)
-    conn.close()
+    """표(테이블)가 없으면 만들어요. 서버가 켜질 때 한 번만 해요."""
+    global _initialized
+    if _initialized:
+        return
+    db = DB()
+    try:
+        if db.postgres:
+            for stmt in SCHEMA_POSTGRES:
+                db.conn.execute(stmt)
+        else:
+            db.conn.executescript(SCHEMA_SQLITE)
+    finally:
+        db.close()
+    _initialized = True

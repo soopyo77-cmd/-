@@ -9,13 +9,32 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+def load_app(monkeypatch, tmp_path):
+    """테스트마다 깨끗한 장부로 앱을 새로 불러와요.
+    TEST_DATABASE_URL이 있으면 Postgres(버셀과 같은 종류)로, 없으면 SQLite로 검사해요."""
     import importlib
 
+    for key in ("VERCEL", "SECRET_KEY", "OWNER_PASSWORD", "DATABASE_URL", "POSTGRES_URL"):
+        monkeypatch.delenv(key, raising=False)
+    pg = os.environ.get("TEST_DATABASE_URL")
+    if pg:
+        monkeypatch.setenv("DATABASE_URL", pg)
+    else:
+        monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    import database
+    importlib.reload(database)
+    if pg:
+        database.init_db()
+        db = database.connect()
+        db.execute("TRUNCATE bookings, messages RESTART IDENTITY")
+        db.close()
     import app as app_module
-    importlib.reload(app_module)
+    return importlib.reload(app_module)
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    app_module = load_app(monkeypatch, tmp_path)
     app_module.app.config["TESTING"] = True
     with app_module.app.test_client() as c:
         c.app_module = app_module
@@ -116,3 +135,37 @@ def test_owner_phone_booking_is_marked_phone(client):
     assert r.status_code == 201
     b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
     assert b["source"] == "phone"
+
+
+def test_vercel_refuses_to_start_without_secrets(tmp_path, monkeypatch):
+    load_app(monkeypatch, tmp_path)
+    import importlib
+
+    import app as app_module
+    monkeypatch.setenv("VERCEL", "1")
+    with pytest.raises(RuntimeError):
+        importlib.reload(app_module)  # 비밀번호·SECRET_KEY 없음
+    monkeypatch.setenv("SECRET_KEY", "x" * 32)
+    monkeypatch.setenv("OWNER_PASSWORD", "real-password")
+    if not os.environ.get("TEST_DATABASE_URL"):
+        with pytest.raises(RuntimeError):
+            importlib.reload(app_module)  # 데이터베이스 없음
+
+
+def test_two_bookings_at_once_only_one_wins(client):
+    """두 사람이 거의 동시에 같은 선생님·같은 시간을 눌러도 한 명만 예약돼요."""
+    import threading
+
+    am = client.app_module
+    results = []
+
+    def book(name):
+        with am.app.test_client() as c:
+            results.append(c.post("/api/bookings", json=booking(am, name=name)).status_code)
+
+    threads = [threading.Thread(target=book, args=(f"손님{i}",)) for i in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(results) == [201, 400, 400, 400, 400]

@@ -1,6 +1,7 @@
-"""티앤리 예약 서버 (1단계).
+"""티앤리 예약 서버.
 
-실행:  .venv/bin/python app.py   →  http://localhost:5000  (손님)  /  http://localhost:5000/owner  (사장님)
+내 컴퓨터에서 실행:  .venv/bin/python app.py   →  http://localhost:5000  (손님)  /  http://localhost:5000/owner  (사장님)
+버셀에서는 api/index.py가 이 파일의 app을 불러와서 실행해요.
 """
 
 import hmac
@@ -20,15 +21,26 @@ from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of
 
 KST = ZoneInfo(TIMEZONE)
 
-app = Flask(__name__, static_folder="static", static_url_path="/static")
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "static")
+app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="/static")
 
-# ===== 비밀 설정 (실제 운영 때는 꼭 환경변수로 바꿔요) =====
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD", "practice1234")
+# ===== 비밀 설정 =====
+# 버셀(인터넷)에서는 VERCEL이라는 환경변수가 자동으로 생겨요.
+ON_SERVER = bool(os.environ.get("VERCEL"))
+SECRET_KEY = os.environ.get("SECRET_KEY")
+OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD")
+if ON_SERVER and (not SECRET_KEY or not OWNER_PASSWORD):
+    # 인터넷에서 연습용 비밀번호로 열리면 위험하니까, 설정이 없으면 아예 켜지지 않게 해요
+    raise RuntimeError("버셀 환경변수에 SECRET_KEY와 OWNER_PASSWORD를 넣어 주세요.")
+if ON_SERVER and not database.database_url():
+    # 버셀에서는 파일에 저장하면 예약이 사라져요. 인터넷 데이터베이스(Neon 등)를 꼭 연결해야 해요
+    raise RuntimeError("버셀에 데이터베이스(Neon)를 연결해서 DATABASE_URL을 넣어 주세요.")
+app.secret_key = SECRET_KEY or secrets.token_hex(32)
+OWNER_PASSWORD = OWNER_PASSWORD or "practice1234"  # 내 컴퓨터에서 연습할 때만 쓰는 비밀번호
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",  # 인터넷에 올릴 때(HTTPS) 1로
+    SESSION_COOKIE_SECURE=ON_SERVER or os.environ.get("COOKIE_SECURE") == "1",  # 인터넷(HTTPS)에서는 보안 쿠키
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
 )
 
@@ -70,9 +82,8 @@ def normalize_phone(raw):
 
 # ===== 빈 시간 계산 =====
 def busy_ranges(conn, date):
-    rows = conn.execute(
-        "SELECT designer, start, end FROM bookings WHERE date = ? AND status = 'booked'", (date,)
-    ).fetchall()
+    rows = conn.fetchall(
+        'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\'', (date,))
     return [(r["designer"], r["start"], r["end"]) for r in rows]
 
 
@@ -137,27 +148,22 @@ def create_booking(data, source):
         raise BookingError("이미 지난 시간이에요. 다른 시간을 골라 주세요.")
     conn = database.connect()
     try:
-        # BEGIN IMMEDIATE: 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약되게 장부를 잠가요
-        conn.execute("BEGIN IMMEDIATE")
+        # 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약되게 장부를 잠가요
+        conn.begin_locked()
         designer = free_designer(busy_ranges(conn, b["date"]), b["designer"], b["start"], b["end"])
         if not designer:
-            conn.execute("ROLLBACK")
+            conn.rollback()
             raise BookingError("방금 다른 예약이 들어왔어요. 다른 시간을 골라 주세요.")
         b["designer"] = designer
-        cur = conn.execute(
-            "INSERT INTO bookings (date, start, end, designer, menu, name, phone, memo, source, status, created_at) "
+        b["id"] = conn.insert(
+            'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at) '
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?)",
             (b["date"], b["start"], b["end"], designer, b["menu"], b["name"], b["phone"], b["memo"],
              source, now.isoformat(timespec="seconds")),
         )
-        b["id"] = cur.lastrowid
         text = sms.confirm_text(b)
         sms.send_sms(conn, b["id"], "confirm", b["phone"], text, now)
-        conn.execute("COMMIT")
-    except Exception:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
-        raise
+        conn.commit()
     finally:
         conn.close()
     return b, text
@@ -176,7 +182,7 @@ def booking_summary(b):
 # ===== 손님용 화면과 API =====
 @app.get("/")
 def customer_page():
-    return send_from_directory(app.static_folder, "index.html")
+    return send_from_directory(STATIC_DIR, "index.html")
 
 
 @app.get("/api/config")
@@ -220,7 +226,7 @@ def owner_required(fn):
 
 @app.get("/owner")
 def owner_page():
-    return send_from_directory(app.static_folder, "owner.html")
+    return send_from_directory(STATIC_DIR, "owner.html")
 
 
 @app.post("/api/owner/login")
@@ -250,8 +256,8 @@ def api_me():
 def row_to_dict(conn, r):
     b = dict(r)
     b.update(booking_summary(b))
-    b["messages"] = [dict(m) for m in conn.execute(
-        "SELECT kind, phone, text, status, sent_at FROM messages WHERE booking_id = ? ORDER BY id", (r["id"],))]
+    b["messages"] = conn.fetchall(
+        "SELECT kind, phone, text, status, sent_at FROM messages WHERE booking_id = ? ORDER BY id", (r["id"],))
     return b
 
 
@@ -261,8 +267,8 @@ def api_owner_bookings():
     date = request.args.get("date") or now_kst().date().isoformat()
     conn = database.connect()
     try:
-        rows = conn.execute("SELECT * FROM bookings WHERE date = ? ORDER BY start", (date,)).fetchall()
-        counts = {r["date"]: r["n"] for r in conn.execute(
+        rows = conn.fetchall("SELECT * FROM bookings WHERE date = ? ORDER BY start", (date,))
+        counts = {r["date"]: int(r["n"]) for r in conn.fetchall(
             "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? GROUP BY date",
             (now_kst().date().isoformat(),))}
         return jsonify(date=date, bookings=[row_to_dict(conn, r) for r in rows], counts=counts)
@@ -281,8 +287,7 @@ def api_owner_create():
 
 
 def load_booking(conn, booking_id):
-    r = conn.execute("SELECT * FROM bookings WHERE id = ?", (booking_id,)).fetchone()
-    return dict(r) if r else None
+    return conn.fetchone("SELECT * FROM bookings WHERE id = ?", (booking_id,))
 
 
 @app.post("/api/owner/bookings/<int:booking_id>/cancel")
@@ -290,19 +295,17 @@ def load_booking(conn, booking_id):
 def api_cancel(booking_id):
     conn = database.connect()
     try:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.begin_locked()
         b = load_booking(conn, booking_id)
         if not b or b["status"] != "booked":
-            conn.execute("ROLLBACK")
+            conn.rollback()
             return jsonify(error="취소할 수 있는 예약이 아니에요."), 400
         conn.execute("UPDATE bookings SET status = 'canceled' WHERE id = ?", (booking_id,))
         text = sms.cancel_text(b)
         sms.send_sms(conn, booking_id, "cancel", b["phone"], text, now_kst())
-        conn.execute("COMMIT")
+        conn.commit()
         return jsonify(ok=True, sms=text)
     finally:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
         conn.close()
 
 
@@ -339,6 +342,6 @@ def api_delete(booking_id):
 database.init_db()
 
 if __name__ == "__main__":
-    if OWNER_PASSWORD == "practice1234":
+    if not os.environ.get("OWNER_PASSWORD"):
         print("⚠️  연습용 사장님 비밀번호(practice1234)를 쓰고 있어요. 실제 운영 전에 OWNER_PASSWORD를 꼭 바꾸세요.")
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=False)
