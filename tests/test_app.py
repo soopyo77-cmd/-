@@ -137,19 +137,31 @@ def test_owner_phone_booking_is_marked_phone(client):
     assert b["source"] == "phone"
 
 
-def test_vercel_refuses_to_start_without_secrets(tmp_path, monkeypatch):
+def test_vercel_without_settings_explains_what_is_missing(tmp_path, monkeypatch):
+    """버셀에 설정이 빠지면 예약·로그인을 막고, 무엇이 빠졌는지 알려줘요."""
     load_app(monkeypatch, tmp_path)
     import importlib
 
     import app as app_module
     monkeypatch.setenv("VERCEL", "1")
-    with pytest.raises(RuntimeError):
-        importlib.reload(app_module)  # 비밀번호·SECRET_KEY 없음
+    am = importlib.reload(app_module)
+    c = am.app.test_client()
+    r = c.get("/api/config")
+    assert r.status_code == 503 and "설정이 아직 끝나지 않았어요" in r.get_json()["error"]
+    assert c.post("/api/owner/login", json={"password": "practice1234"}).status_code == 503
+    health = c.get("/api/health").get_json()
+    assert not health["ok"] and any("OWNER_PASSWORD" in p for p in health["problems"])
+
     monkeypatch.setenv("SECRET_KEY", "x" * 32)
     monkeypatch.setenv("OWNER_PASSWORD", "real-password")
-    if not os.environ.get("TEST_DATABASE_URL"):
-        with pytest.raises(RuntimeError):
-            importlib.reload(app_module)  # 데이터베이스 없음
+    am = importlib.reload(app_module)
+    c = am.app.test_client()
+    if os.environ.get("TEST_DATABASE_URL"):
+        assert c.get("/api/health").get_json()["ok"]
+        assert c.post("/api/owner/login", json={"password": "practice1234"}).status_code == 401
+        assert c.post("/api/owner/login", json={"password": "real-password"}).status_code == 200
+    else:
+        assert any("데이터베이스" in p for p in c.get("/api/health").get_json()["problems"])
 
 
 def test_two_bookings_at_once_only_one_wins(client):

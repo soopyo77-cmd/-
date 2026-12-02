@@ -185,10 +185,34 @@ const BookingForm = (() => {
     return loadTimes();
   }
 
+  // 서버가 대답하지 않을 때 화면 맨 위에 이유를 보여줘요 (빈 화면만 나오지 않게)
+  function showLoadError(text) {
+    let box = document.getElementById("loadError");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "loadError";
+      box.setAttribute("role", "alert");
+      const wrap = document.querySelector("body > .wrap");
+      wrap.insertBefore(box, wrap.children[1] || null);
+    }
+    showStatus(box, "err", text);
+  }
+
   async function start(options) {
     opts = options;
-    const r = await fetch("/api/config");
-    config = await r.json();
+    let r, data;
+    try {
+      r = await fetch("/api/config", { cache: "no-store" });
+      data = await r.json().catch(() => null);
+    } catch (e) {
+      showLoadError("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
+      throw e;
+    }
+    if (!r.ok || !data || !data.menu) {
+      showLoadError((data && data.error) || `예약 정보를 불러오지 못했어요. (오류 번호 ${r.status}) 잠시 뒤 새로고침해 주세요.`);
+      throw new Error("config load failed: " + r.status);
+    }
+    config = data;
     $("custPhone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); renderSummary(); });
     $("custName").addEventListener("input", renderSummary);
     $("agree").addEventListener("change", renderSummary);

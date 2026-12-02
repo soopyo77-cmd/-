@@ -77,7 +77,7 @@ BookingForm.start({
     document.getElementById("doneView").hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-});
+}).catch(() => {});  // 불러오기에 실패하면 화면 위쪽에 이유가 나와요
 document.getElementById("againBtn").addEventListener("click", () => {
   BookingForm.reset();
   document.getElementById("doneView").hidden = true;

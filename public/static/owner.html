@@ -118,7 +118,7 @@ async function showOwner() {
   $("ownerView").hidden = false;
   if (!formStarted) {
     formStarted = true;
-    await BookingForm.start({
+    try { await BookingForm.start({
       endpoint: "/api/owner/bookings",
       onDone(result) {
         showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
@@ -126,7 +126,7 @@ async function showOwner() {
         $("callText").value = "";
         loadLedger();
       }
-    });
+    }); } catch (e) { formStarted = false; return; }  // 오류 내용은 화면 위쪽에 보여줘요
   }
   loadLedger();
 }

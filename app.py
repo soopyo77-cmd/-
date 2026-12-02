@@ -29,12 +29,17 @@ app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="/static")
 ON_SERVER = bool(os.environ.get("VERCEL"))
 SECRET_KEY = os.environ.get("SECRET_KEY")
 OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD")
-if ON_SERVER and (not SECRET_KEY or not OWNER_PASSWORD):
-    # 인터넷에서 연습용 비밀번호로 열리면 위험하니까, 설정이 없으면 아예 켜지지 않게 해요
-    raise RuntimeError("버셀 환경변수에 SECRET_KEY와 OWNER_PASSWORD를 넣어 주세요.")
-if ON_SERVER and not database.database_url():
-    # 버셀에서는 파일에 저장하면 예약이 사라져요. 인터넷 데이터베이스(Neon 등)를 꼭 연결해야 해요
-    raise RuntimeError("버셀에 데이터베이스(Neon)를 연결해서 DATABASE_URL을 넣어 주세요.")
+
+# 버셀에서 빠진 설정이 있으면 여기에 모아요. 하나라도 있으면 예약·로그인을 막고,
+# 화면에 "무엇이 빠졌는지" 알려줘요. (연습용 비밀번호로 인터넷에 열리는 걸 막기 위해서예요)
+SETUP_PROBLEMS = []
+if ON_SERVER:
+    if not database.database_url():
+        SETUP_PROBLEMS.append("데이터베이스가 연결되지 않았어요 (버셀 Storage에서 Neon을 연결해 주세요)")
+    if not OWNER_PASSWORD:
+        SETUP_PROBLEMS.append("OWNER_PASSWORD(사장님 비밀번호)가 없어요")
+    if not SECRET_KEY:
+        SETUP_PROBLEMS.append("SECRET_KEY가 없어요")
 app.secret_key = SECRET_KEY or secrets.token_hex(32)
 OWNER_PASSWORD = OWNER_PASSWORD or "practice1234"  # 내 컴퓨터에서 연습할 때만 쓰는 비밀번호
 app.config.update(
@@ -339,7 +344,35 @@ def api_delete(booking_id):
         conn.close()
 
 
-database.init_db()
+# ===== 서버 준비 상태 확인 =====
+def setup_problems():
+    """지금 서버가 예약을 받을 수 없는 이유 목록 (없으면 빈 목록)."""
+    problems = list(SETUP_PROBLEMS)
+    if not problems:
+        try:
+            database.init_db()  # 처음 한 번만 표를 만들어요
+        except Exception as e:  # 데이터베이스 주소가 틀렸거나 연결이 안 될 때
+            app.logger.exception("데이터베이스 연결 실패")
+            problems.append(f"데이터베이스에 연결하지 못했어요 ({type(e).__name__})")
+    return problems
+
+
+@app.before_request
+def check_setup():
+    if request.path.startswith("/api/") and request.path != "/api/health":
+        problems = setup_problems()
+        if problems:
+            return jsonify(error="사이트 설정이 아직 끝나지 않았어요: " + " / ".join(problems), setup=problems), 503
+
+
+@app.get("/api/health")
+def api_health():
+    """설정 점검용 주소. 비밀 값은 보여주지 않고, 무엇이 빠졌는지만 알려줘요."""
+    problems = setup_problems()
+    return jsonify(ok=not problems, problems=problems,
+                   database="postgres" if database.database_url() else "sqlite",
+                   server="vercel" if ON_SERVER else "local"), (200 if not problems else 503)
+
 
 if __name__ == "__main__":
     if not os.environ.get("OWNER_PASSWORD"):
