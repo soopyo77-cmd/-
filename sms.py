@@ -34,7 +34,8 @@ def confirm_text(b):
         f"💅 {menu['name']} ({designer_of(b['designer'])['name']})\n"
         f"💳 {price_text(menu)}\n"
         f"📍 {SHOP['address']}\n\n"
-        f"변경·취소는 {SHOP['phone']}로 연락 주세요."
+        + (f"🔖 예약번호: {b['code']}\n내 예약 확인: {SHOP['site_url']}/my/{b['token']}\n\n" if b.get("token") else "")
+        + f"변경·취소는 {SHOP['phone']}로 연락 주세요."
     )
 
 

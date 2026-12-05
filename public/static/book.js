@@ -5,6 +5,8 @@ BookingForm.start({
   onDone(result, phone) {
     document.getElementById("doneTo").textContent = "받는 사람: " + phone;
     document.getElementById("doneSms").textContent = result.sms;
+    document.getElementById("doneCode").textContent = result.booking.code || "";
+    if (result.booking.my_url && result.booking.my_url.startsWith("/my/")) document.getElementById("doneMy").href = result.booking.my_url;
     document.getElementById("bookView").hidden = true;
     document.getElementById("doneView").hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });

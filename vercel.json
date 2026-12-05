@@ -21,6 +21,14 @@
       "destination": "/static/privacy.html"
     },
     {
+      "source": "/my",
+      "destination": "/static/my.html"
+    },
+    {
+      "source": "/my/:token",
+      "destination": "/static/my.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index?__path=$1"
     }
@@ -79,6 +87,23 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/my/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         },
         {
           "key": "Cache-Control",

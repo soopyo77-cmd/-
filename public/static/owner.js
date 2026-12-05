@@ -183,7 +183,7 @@ function card(b) {
   top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
   if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
   const meta = document.createElement("div"); meta.className = "meta";
-  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.memo ? ` · 요청: ${b.memo}` : "");
+  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
   const row = document.createElement("div"); row.className = "row";
 
   const smsBtn = document.createElement("button");

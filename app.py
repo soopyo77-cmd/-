@@ -102,6 +102,19 @@ BOOKING_MAX_PER_HOUR = 5       # 같은 곳에서 1시간에 예약 5번까지
 PHONE_MAX_PER_HOUR = 3         # 같은 번호로 1시간에 예약 3번까지
 PHONE_MAX_UPCOMING = 3         # 같은 번호로 앞으로 잡힌 예약은 3건까지
 RETENTION_DAYS = 90            # 예약일로부터 3개월이 지난 손님 정보는 지워요
+LOOKUP_MAX_FAILS = 10          # 내 예약 찾기: 같은 곳에서 10번 틀리면
+LOOKUP_GLOBAL_MAX_FAILS = 200  # 여러 곳에서 합쳐 15분에 200번 틀리면 전체 잠금
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # 헷갈리는 글자(0/O, 1/I/L) 뺐어요
+
+
+def new_code():
+    """손님이 읽고 적기 쉬운 8자리 예약번호."""
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+
+
+def new_token():
+    """확인 링크용 긴 비밀 값 (추측할 수 없을 만큼 길어요)."""
+    return secrets.token_urlsafe(16)
 
 
 def client_key():
@@ -144,11 +157,18 @@ def purge_old_data(conn):
 _last_purge = 0.0
 
 
+def fill_missing_codes(conn):
+    """예약번호가 생기기 전에 들어온 예약에도 번호를 붙여줘요."""
+    for r in conn.fetchall("SELECT id FROM bookings WHERE code IS NULL OR token IS NULL"):
+        conn.execute("UPDATE bookings SET code = ?, token = ? WHERE id = ?", (new_code(), new_token(), r["id"]))
+
+
 def purge_if_due(conn):
     """사장님이 장부를 열 때, 6시간에 한 번씩 오래된 정보를 정리해요 (매일 밤 자동 정리와 별도로 한 번 더)."""
     global _last_purge
     if time.time() - _last_purge > 6 * 3600:
         purge_old_data(conn)
+        fill_missing_codes(conn)
         _last_purge = time.time()
 
 
@@ -273,11 +293,12 @@ def create_booking(data, source):
             conn.rollback()
             raise BookingError("방금 다른 예약이 들어왔어요. 다른 시간을 골라 주세요.")
         b["designer"] = designer
+        b["code"], b["token"] = new_code(), new_token()
         b["id"] = conn.insert(
-            'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at) '
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?)",
+            'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at, code, token) '
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?)",
             (b["date"], b["start"], b["end"], designer, b["menu"], b["name"], b["phone"], b["memo"],
-             source, now.isoformat(timespec="seconds")),
+             source, now.isoformat(timespec="seconds"), b["code"], b["token"]),
         )
         text = sms.confirm_text(b)
         sms.send_sms(conn, b["id"], "confirm", b["phone"], text, now)
@@ -403,7 +424,89 @@ def api_create_booking():
         b, text = create_booking(request.get_json(silent=True) or {}, "online")
     except BookingError as e:
         return jsonify(error=str(e)), e.status
-    return jsonify(booking=booking_summary(b), sms=text), 201
+    summary = booking_summary(b)
+    summary.update(code=b["code"], my_url=f"/my/{b['token']}")
+    return jsonify(booking=summary, sms=text), 201
+
+
+# ===== 손님: 내 예약 확인 =====
+def mask_name(name):
+    """홍길동 → 홍*동, 김민 → 김*"""
+    name = str(name)
+    if len(name) <= 1:
+        return name
+    if len(name) == 2:
+        return name[0] + "*"
+    return name[0] + "*" * (len(name) - 2) + name[-1]
+
+
+def public_booking(b):
+    """손님에게 보여줄 예약 정보 (이름·번호는 일부 가리고, 요청사항은 보여주지 않아요)."""
+    info = booking_summary(b)
+    status = b["status"]
+    if status == "booked" and (b["date"], b["end"]) < (now_kst().date().isoformat(), now_kst().hour * 60 + now_kst().minute):
+        status = "done"
+    return {
+        "code": b.get("code"), "date": b["date"], "date_label": info["date_label"], "time_label": info["time_label"],
+        "menu_name": info["menu_name"], "price": info["price"], "designer_name": info["designer_name"],
+        "name": mask_name(b["name"]), "phone": sms.mask_phone(b["phone"]), "status": status,
+    }
+
+
+def lookup_guard(conn):
+    who = client_key()
+    if (count_events(conn, "lookup_fail", who, LOGIN_LOCK_SECONDS) >= LOOKUP_MAX_FAILS
+            or count_events(conn, "lookup_fail", None, LOGIN_LOCK_SECONDS) >= LOOKUP_GLOBAL_MAX_FAILS):
+        return who, (jsonify(error="여러 번 잘못 입력해서 15분 동안 조회할 수 없어요. 잠시 후 다시 시도하거나 가게로 연락 주세요."), 429)
+    return who, None
+
+
+@app.get("/my")
+@app.get("/my/<token>")
+def my_page(token=None):
+    return send_from_directory(STATIC_DIR, "my.html")
+
+
+@app.get("/api/my/<token>")
+def api_my_by_token(token):
+    """확인 링크로 들어왔을 때 (문자에 있는 링크)."""
+    conn = database.connect()
+    try:
+        who, blocked = lookup_guard(conn)
+        if blocked:
+            return blocked
+        b = conn.fetchone("SELECT * FROM bookings WHERE token = ?", (str(token)[:64],)) if token else None
+        if not b:
+            add_event(conn, "lookup_fail", who)
+            return jsonify(error="예약을 찾을 수 없어요. 기간이 지나 정보가 지워졌거나 링크가 잘못됐을 수 있어요."), 404
+        return jsonify(bookings=[public_booking(b)])
+    finally:
+        conn.close()
+
+
+@app.post("/api/my/lookup")
+def api_my_lookup():
+    """휴대폰 번호 + 예약번호로 찾기. 둘 다 맞아야 보여줘요."""
+    data = request.get_json(silent=True) or {}
+    code = re.sub(r"[^A-Za-z0-9]", "", str(data.get("code") or "")).upper()[:12]
+    try:
+        phone = normalize_phone(data.get("phone"))
+    except BookingError as e:
+        return jsonify(error=str(e)), 400
+    if len(code) != 8:
+        return jsonify(error="예약번호 8자리를 확인해 주세요. 예약 확인 문자에 있어요."), 400
+    conn = database.connect()
+    try:
+        who, blocked = lookup_guard(conn)
+        if blocked:
+            return blocked
+        b = conn.fetchone("SELECT * FROM bookings WHERE code = ? AND phone = ?", (code, phone))
+        if not b:
+            add_event(conn, "lookup_fail", who)
+            return jsonify(error="번호와 예약번호가 맞는 예약이 없어요. 다시 확인해 주세요."), 404
+        return jsonify(bookings=[public_booking(b)], my_url=f"/my/{b['token']}" if b.get("token") else None)
+    finally:
+        conn.close()
 
 
 # ===== 사장님 로그인 =====

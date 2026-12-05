@@ -180,6 +180,21 @@ def init_db():
                 db.conn.execute(stmt)
         else:
             db.conn.executescript(SCHEMA_SQLITE)
+        add_lookup_columns(db)
     finally:
         db.close()
     _initialized = True
+
+
+def add_lookup_columns(db):
+    """손님이 내 예약을 찾을 때 쓰는 칸(예약번호 code, 확인 링크 token)을 기존 장부에도 추가해요."""
+    for col in ("code", "token"):
+        try:
+            if db.postgres:
+                db.conn.execute(f"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS {col} TEXT")
+            else:
+                db.conn.execute(f"ALTER TABLE bookings ADD COLUMN {col} TEXT")
+        except Exception:
+            pass  # SQLite: 이미 있으면 여기로 와요
+    db.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_token ON bookings(token)")
+    db.conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_code ON bookings(code)")

@@ -423,3 +423,61 @@ def test_pages_have_no_inline_scripts():
         html = page.read_text()
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), page.name
         assert not re.search(r"\son[a-z]+=", html), page.name
+
+
+# ===================== 내 예약 확인 =====================
+
+def test_booking_gives_code_link_and_sms_contains_them(client):
+    r = client.post("/api/bookings", json=booking(client.app_module)).get_json()
+    code, my_url = r["booking"]["code"], r["booking"]["my_url"]
+    assert len(code) == 8 and my_url.startswith("/my/") and len(my_url) > 20
+    assert f"예약번호: {code}" in r["sms"] and f"https://tnl-booking.vercel.app{my_url}" in r["sms"]
+
+
+def test_customer_can_see_own_booking_by_link(client):
+    r = client.post("/api/bookings", json=booking(client.app_module, name="홍길동", memo="비밀 요청")).get_json()
+    data = client.get("/api" + r["booking"]["my_url"]).get_json()
+    b = data["bookings"][0]
+    assert b["status"] == "booked" and b["name"] == "홍*동" and b["phone"] == "010-****-5678"
+    body = client.get("/api" + r["booking"]["my_url"]).get_data(as_text=True)
+    assert "비밀 요청" not in body and "1234" not in body  # 요청사항·번호 가운데는 안 보여요
+
+
+def test_lookup_needs_both_phone_and_code(client):
+    r = client.post("/api/bookings", json=booking(client.app_module)).get_json()
+    code = r["booking"]["code"]
+    ok = client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": code.lower()})
+    assert ok.status_code == 200 and ok.get_json()["bookings"][0]["code"] == code
+    assert client.post("/api/my/lookup", json={"phone": "010-9999-9999", "code": code}).status_code == 404
+    assert client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": "AAAAAAAA"}).status_code == 404
+
+
+def test_lookup_guessing_is_locked_after_10_tries(client):
+    for i in range(10):
+        assert client.get(f"/api/my/wrongtoken{i:04d}xyz").status_code == 404
+    r = client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": "ABCDEFGH"})
+    assert r.status_code == 429
+
+
+def test_canceled_booking_shows_canceled(client):
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am)).get_json()
+    login(client)
+    b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
+    assert b["code"] == r["booking"]["code"]
+    client.post(f"/api/owner/bookings/{b['id']}/cancel")
+    assert client.get("/api" + r["booking"]["my_url"]).get_json()["bookings"][0]["status"] == "canceled"
+
+
+def test_old_bookings_get_codes_and_my_page_serves(client):
+    am = client.app_module
+    client.get("/api/config")
+    conn = am.database.connect()
+    conn.insert('INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at) '
+                "VALUES (?, 600, 640, 'suah', 'gel_one', '예전손님', '010-1111-2222', '', 'online', 'booked', 'x')", (open_day(am),))
+    am.fill_missing_codes(conn)
+    row = conn.fetchone("SELECT code, token FROM bookings WHERE name = '예전손님'")
+    conn.close()
+    assert row["code"] and row["token"]
+    assert "내 예약 확인" in client.get("/my").get_data(as_text=True)
+    assert "내 예약 확인" in client.get("/my/abc").get_data(as_text=True)
