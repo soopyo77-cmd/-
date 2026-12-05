@@ -17,10 +17,13 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="brand">
-    <h1>티앤리 <small>동탄호수점</small></h1>
-    <p>사장님 화면</p>
-  </div>
+  <header class="top-bar">
+    <div class="brand">
+      <h1>티앤리 <small>동탄호수점</small></h1>
+      <p>사장님 화면</p>
+    </div>
+    <button class="btn small ghost" id="logoutBtn" type="button" hidden>로그아웃</button>
+  </header>
 
   <!-- 로그인 -->
   <section class="step" id="loginBox" hidden>
@@ -90,7 +93,6 @@
     <section class="step">
       <div class="ledger-top">
         <h2 id="ledgerTitle"></h2>
-        <button class="btn small ghost" id="logoutBtn" type="button">로그아웃</button>
       </div>
       <div class="cal" id="cal">
         <div class="cal-head">

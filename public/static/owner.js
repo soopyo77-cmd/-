@@ -17,10 +17,11 @@ async function api(path, options = {}) {
 }
 
 // ===== 로그인 =====
-function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; }
+function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; $("logoutBtn").hidden = true; }
 async function showOwner() {
   $("loginBox").hidden = true;
   $("ownerView").hidden = false;
+  $("logoutBtn").hidden = false;
   if (!formStarted) {
     formStarted = true;
     try { await BookingForm.start({
