@@ -17,7 +17,7 @@ fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const mapUrl = isPhone ? s.map_url_mobile : s.map_url;
   if (mapUrl && mapUrl.startsWith("https://")) $("mapBtn").href = mapUrl;
-  if (s.instagram_url && s.instagram_url.startsWith("https://")) $("instaBtn").href = s.instagram_url;
+  if (s.instagram_url && s.instagram_url.startsWith("https://")) { $("instaBtn").href = s.instagram_url; $("drawerInsta").href = s.instagram_url; }
   if (s.kakao_url && s.kakao_url.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = s.kakao_url; $("kakaoBtn").hidden = false; }
 }).catch(() => {});
 
@@ -41,3 +41,9 @@ fetch("/api/today", { cache: "no-store" }).then(async r => {
     ? "시술에 따라 가능한 시간이 조금 달라질 수 있어요. 시간을 누르면 예약 화면으로 가요."
     : "오늘 예약은 마감됐어요. 내일 이후 날짜로 예약해 주세요.";
 }).catch(() => { $("todayHint").textContent = "인터넷 연결을 확인하고 새로고침해 주세요."; });
+
+// 왼쪽 위 메뉴 열기·닫기 (바깥 어두운 곳을 눌러도 닫혀요)
+const drawer = $("menuDrawer");
+$("menuBtn").addEventListener("click", () => drawer.showModal());
+$("menuClose").addEventListener("click", () => drawer.close());
+drawer.addEventListener("click", e => { if (e.target === drawer) drawer.close(); });

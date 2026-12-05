@@ -18,6 +18,7 @@
   <a class="back" href="/">← 지점 선택</a>
   <!-- 가게 소개 -->
   <section class="hero">
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="menuDrawer"><span></span><span></span><span></span></button>
     <a class="kakao-btn" id="kakaoBtn" href="/" target="_blank" rel="noopener" hidden aria-label="카카오톡 채널로 문의하기" title="카카오톡 문의"><img src="/static/kakao.svg" alt=""></a>
     <div class="brand">
       <h1 class="logo-mini">TANRY</h1>
@@ -51,6 +52,21 @@
   <a class="btn ghost" href="/my">내 예약 확인하기</a>
   <p class="footer"><a href="/privacy">개인정보처리방침</a></p>
 </div>
+
+<!-- 왼쪽 위 메뉴 -->
+<dialog class="drawer" id="menuDrawer" aria-label="메뉴">
+ <div class="drawer-inner">
+  <div class="drawer-head">
+    <p class="drawer-logo">TANRY</p>
+    <button class="drawer-close" id="menuClose" type="button" aria-label="메뉴 닫기">✕</button>
+  </div>
+  <nav class="drawer-nav">
+    <a href="/reviews"><span class="drawer-ico" aria-hidden="true">★</span>리뷰 보기</a>
+    <a href="/my"><span class="drawer-ico" aria-hidden="true">✓</span>내 예약 확인</a>
+    <a id="drawerInsta" href="https://www.instagram.com/" target="_blank" rel="noopener"><img class="drawer-ico" src="/static/instagram.svg" alt="">인스타그램</a>
+  </nav>
+ </div>
+</dialog>
 
 <script src="/static/home.js"></script>
 </body>

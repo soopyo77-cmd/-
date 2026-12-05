@@ -25,6 +25,10 @@
       "destination": "/static/privacy.html"
     },
     {
+      "source": "/reviews",
+      "destination": "/static/reviews.html"
+    },
+    {
       "source": "/my",
       "destination": "/static/my.html"
     },

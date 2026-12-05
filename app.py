@@ -449,17 +449,26 @@ def mask_name(name):
     return name[0] + "*" * (len(name) - 2) + name[-1]
 
 
-def public_booking(b):
+def booking_finished(b):
+    """예약된 시술 시간이 다 지났는지 (= 방문 완료)."""
+    now = now_kst()
+    return b["status"] == "booked" and (b["date"], b["end"]) < (now.date().isoformat(), now.hour * 60 + now.minute)
+
+
+def public_booking(b, conn=None):
     """손님에게 보여줄 예약 정보 (이름·번호는 일부 가리고, 요청사항은 보여주지 않아요)."""
     info = booking_summary(b)
-    status = b["status"]
-    if status == "booked" and (b["date"], b["end"]) < (now_kst().date().isoformat(), now_kst().hour * 60 + now_kst().minute):
-        status = "done"
-    return {
+    status = "done" if booking_finished(b) else b["status"]
+    out = {
         "code": b.get("code"), "date": b["date"], "date_label": info["date_label"], "time_label": info["time_label"],
         "menu_name": info["menu_name"], "price": info["price"], "designer_name": info["designer_name"],
         "name": mask_name(b["name"]), "phone": sms.mask_phone(b["phone"]), "status": status,
     }
+    if conn is not None:
+        r = conn.fetchone("SELECT * FROM reviews WHERE booking_id = ?", (b["id"],))
+        out["review"] = public_review(r) if r else None
+        out["can_review"] = status == "done" and not r
+    return out
 
 
 def lookup_guard(conn):
@@ -488,7 +497,7 @@ def api_my_by_token(token):
         if not b:
             add_event(conn, "lookup_fail", who)
             return jsonify(error="예약을 찾을 수 없어요. 기간이 지나 정보가 지워졌거나 링크가 잘못됐을 수 있어요."), 404
-        return jsonify(bookings=[public_booking(b)])
+        return jsonify(bookings=[public_booking(b, conn)])
     finally:
         conn.close()
 
@@ -513,7 +522,111 @@ def api_my_lookup():
         if not b:
             add_event(conn, "lookup_fail", who)
             return jsonify(error="번호와 예약번호가 맞는 예약이 없어요. 다시 확인해 주세요."), 404
-        return jsonify(bookings=[public_booking(b)], my_url=f"/my/{b['token']}" if b.get("token") else None)
+        return jsonify(bookings=[public_booking(b, conn)], my_url=f"/my/{b['token']}" if b.get("token") else None)
+    finally:
+        conn.close()
+
+
+# ===== 손님 리뷰 =====
+REVIEW_MIN_TEXT = 5
+REVIEW_MAX_TEXT = 500
+REVIEW_PAGE = 20
+REVIEW_MAX_PER_HOUR = 10   # 같은 곳에서 1시간에 리뷰 쓰기·지우기 10번까지
+
+
+def public_review(r):
+    y, m = r["visit_month"].split("-")
+    return {"id": r["id"], "rating": int(r["rating"]), "text": r["text"], "menu_name": r["menu_name"],
+            "name": r["name"], "visit_label": f"{y}년 {int(m)}월 방문", "hidden": bool(r["hidden"])}
+
+
+@app.get("/reviews")
+def reviews_page():
+    return send_from_directory(STATIC_DIR, "reviews.html")
+
+
+@app.get("/api/reviews")
+def api_reviews():
+    """리뷰 보기 화면: 숨기지 않은 리뷰를 최신순으로 20개씩."""
+    try:
+        offset = max(0, min(int(request.args.get("offset", 0)), 100000))
+    except ValueError:
+        offset = 0
+    conn = database.connect()
+    try:
+        stat = conn.fetchone("SELECT COUNT(*) AS n, AVG(rating) AS avg FROM reviews WHERE hidden = 0")
+        rows = conn.fetchall("SELECT * FROM reviews WHERE hidden = 0 ORDER BY id DESC LIMIT ? OFFSET ?",
+                             (REVIEW_PAGE + 1, offset))
+    finally:
+        conn.close()
+    n = int(stat["n"]) if stat else 0
+    avg = round(float(stat["avg"]), 1) if n else None
+    items = [public_review(r) for r in rows[:REVIEW_PAGE]]
+    for it in items:
+        it.pop("hidden")  # 손님 화면에는 필요 없어요
+    return jsonify(count=n, average=avg, reviews=items, more=len(rows) > REVIEW_PAGE)
+
+
+def review_booking(conn, data):
+    """리뷰를 쓰거나 지우려는 손님의 예약을 확인 링크 값(token)으로 찾아요."""
+    who = client_key()
+    if count_events(conn, "review", who, 3600) >= REVIEW_MAX_PER_HOUR:
+        raise TooManyRequests("잠시 후 다시 시도해 주세요.")
+    token = str(data.get("token") or "")[:64]
+    b = conn.fetchone("SELECT * FROM bookings WHERE token = ?", (token,)) if len(token) >= 10 else None
+    add_event(conn, "review", who)
+    if not b:
+        raise BookingError("예약을 찾을 수 없어요. 내 예약 확인에서 다시 찾아 주세요.")
+    return b
+
+
+@app.post("/api/reviews")
+def api_review_create():
+    """방문을 마친 손님만, 예약 1건에 리뷰 1개."""
+    data = request.get_json(silent=True) or {}
+    try:
+        rating = int(data.get("rating"))
+    except (TypeError, ValueError):
+        rating = 0
+    text = re.sub(r"\n{3,}", "\n\n", str(data.get("text") or "").replace("\r", "")).strip()
+    if not 1 <= rating <= 5:
+        return jsonify(error="별점을 골라 주세요."), 400
+    if len(text) < REVIEW_MIN_TEXT:
+        return jsonify(error=f"후기를 {REVIEW_MIN_TEXT}자 이상 써 주세요."), 400
+    if len(text) > REVIEW_MAX_TEXT:
+        return jsonify(error=f"후기는 {REVIEW_MAX_TEXT}자까지 쓸 수 있어요."), 400
+    conn = database.connect()
+    try:
+        b = review_booking(conn, data)
+        if not booking_finished(b):
+            return jsonify(error="리뷰는 시술을 받은 뒤에 쓸 수 있어요."), 400
+        if conn.fetchone("SELECT id FROM reviews WHERE booking_id = ?", (b["id"],)):
+            return jsonify(error="이 예약에는 이미 리뷰를 남기셨어요."), 409
+        menu = menu_of(b["menu"])
+        rid = conn.insert(
+            "INSERT INTO reviews (booking_id, menu, menu_name, visit_month, name, rating, text, hidden, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+            (b["id"], b["menu"], menu["name"], b["date"][:7], mask_name(b["name"]), rating, text,
+             now_kst().isoformat(timespec="seconds")))
+        r = conn.fetchone("SELECT * FROM reviews WHERE id = ?", (rid,))
+        return jsonify(ok=True, review=public_review(r))
+    except BookingError as e:
+        return jsonify(error=str(e)), e.status
+    finally:
+        conn.close()
+
+
+@app.post("/api/reviews/delete")
+def api_review_delete():
+    """손님이 자기 리뷰를 지워요."""
+    data = request.get_json(silent=True) or {}
+    conn = database.connect()
+    try:
+        b = review_booking(conn, data)
+        conn.execute("DELETE FROM reviews WHERE booking_id = ?", (b["id"],))
+        return jsonify(ok=True)
+    except BookingError as e:
+        return jsonify(error=str(e)), e.status
     finally:
         conn.close()
 
@@ -736,6 +849,41 @@ def api_delete(booking_id):
         return jsonify(ok=True)
     finally:
         conn.close()
+
+
+@app.get("/api/owner/reviews")
+@owner_required
+def api_owner_reviews():
+    conn = database.connect()
+    try:
+        rows = conn.fetchall("SELECT * FROM reviews ORDER BY id DESC LIMIT 200")
+    finally:
+        conn.close()
+    return jsonify(reviews=[{**public_review(r), "created_at": r["created_at"]} for r in rows])
+
+
+@app.post("/api/owner/reviews/<int:review_id>/hidden")
+@owner_required
+def api_owner_review_hidden(review_id):
+    """리뷰 숨기기 / 다시 보이기."""
+    hidden = 1 if (request.get_json(silent=True) or {}).get("hidden") else 0
+    conn = database.connect()
+    try:
+        conn.execute("UPDATE reviews SET hidden = ? WHERE id = ?", (hidden, review_id))
+    finally:
+        conn.close()
+    return jsonify(ok=True, hidden=bool(hidden))
+
+
+@app.delete("/api/owner/reviews/<int:review_id>")
+@owner_required
+def api_owner_review_delete(review_id):
+    conn = database.connect()
+    try:
+        conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+    finally:
+        conn.close()
+    return jsonify(ok=True)
 
 
 # ===== 서버 준비 상태 확인 =====

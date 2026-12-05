@@ -181,6 +181,7 @@ def init_db():
         else:
             db.conn.executescript(SCHEMA_SQLITE)
         add_lookup_columns(db)
+        add_reviews_table(db)
     finally:
         db.close()
     _initialized = True
@@ -198,3 +199,22 @@ def add_lookup_columns(db):
             pass  # SQLite: 이미 있으면 여기로 와요
     db.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_token ON bookings(token)")
     db.conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_code ON bookings(code)")
+
+
+def add_reviews_table(db):
+    """손님 리뷰 표. 예약 1건에 리뷰 1개. 이름은 가린 이름(김*지)만 저장해요.
+    예약 정보가 3개월 뒤 지워져도 리뷰는 남아요 (휴대폰 번호 같은 개인정보는 리뷰에 없어요)."""
+    idcol = "BIGSERIAL PRIMARY KEY" if db.postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    db.conn.execute(f"""CREATE TABLE IF NOT EXISTS reviews (
+        id          {idcol},
+        booking_id  BIGINT  NOT NULL UNIQUE,
+        menu        TEXT    NOT NULL,
+        menu_name   TEXT    NOT NULL,
+        visit_month TEXT    NOT NULL,
+        name        TEXT    NOT NULL,
+        rating      INTEGER NOT NULL,
+        text        TEXT    NOT NULL,
+        hidden      INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT    NOT NULL
+    )""")
+    db.conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_visible ON reviews(hidden, id)")

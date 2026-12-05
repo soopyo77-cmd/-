@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -685,3 +685,113 @@ def test_kakao_channel_link(client, monkeypatch):
     assert client.get("/api/config").get_json()["shop"]["kakao_url"] == "https://pf.kakao.com/_abc"
     monkeypatch.setitem(m.SHOP, "kakao_channel", "https://evil.example/")
     assert client.get("/api/config").get_json()["shop"]["kakao_url"] == ""
+
+
+# ===== 손님 리뷰 =====
+def past_booking(am, token="tok_past_visit_123456", name="김민지"):
+    """어제 다녀간 손님의 예약을 장부에 바로 넣어요."""
+    yesterday = (am.now_kst().date() - timedelta(days=1)).isoformat()
+    conn = am.database.connect()
+    conn.insert(
+        'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at, code, token) '
+        "VALUES (?, 600, 640, 'suah', 'gel_one', ?, '010-1111-2222', '', 'online', 'booked', 'x', 'ABCDEFGH', ?)",
+        (yesterday, name, token))
+    conn.close()
+    return token
+
+
+def test_customer_can_review_after_visit(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["status"] == "done" and b["can_review"] is True and b["review"] is None
+
+    r = client.post("/api/reviews", json={"token": token, "rating": 5, "text": "  너무 예뻐요!\n\n\n\n또 올게요  "})
+    assert r.status_code == 200
+    assert r.get_json()["review"]["text"] == "너무 예뻐요!\n\n또 올게요"
+    assert client.post("/api/reviews", json={"token": token, "rating": 4, "text": "한 번 더 써요"}).status_code == 409
+
+    data = client.get("/api/reviews").get_json()
+    assert data["count"] == 1 and data["average"] == 5.0 and data["more"] is False
+    rv = data["reviews"][0]
+    assert rv["name"] == "김*지" and rv["menu_name"] and "hidden" not in rv and "phone" not in rv
+
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["can_review"] is False and b["review"]["rating"] == 5
+
+    # 손님이 자기 리뷰를 지울 수 있어요
+    assert client.post("/api/reviews/delete", json={"token": token}).status_code == 200
+    assert client.get("/api/reviews").get_json()["count"] == 0
+
+
+def test_review_needs_finished_visit_and_valid_input(client):
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am))
+    future_token = r.get_json()["booking"]["my_url"].split("/")[-1]
+    r = client.post("/api/reviews", json={"token": future_token, "rating": 5, "text": "미리 써 볼게요"})
+    assert r.status_code == 400 and "시술을 받은 뒤" in r.get_json()["error"]
+
+    token = past_booking(am)
+    assert client.post("/api/reviews", json={"token": token, "rating": 0, "text": "별점 없음"}).status_code == 400
+    assert client.post("/api/reviews", json={"token": token, "rating": 6, "text": "별점 너무 큼"}).status_code == 400
+    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "짧음"}).status_code == 400
+    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "가" * 501}).status_code == 400
+    assert client.post("/api/reviews", json={"token": "wrong_token_value", "rating": 5, "text": "없는 예약이에요"}).status_code == 400
+    assert client.get("/api/reviews").get_json()["count"] == 0
+
+
+def test_canceled_booking_cannot_be_reviewed(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    conn = am.database.connect()
+    conn.execute("UPDATE bookings SET status = 'canceled' WHERE token = ?", (token,))
+    conn.close()
+    assert client.get(f"/api/my/{token}").get_json()["bookings"][0]["can_review"] is False
+    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "취소했는데 써요"}).status_code == 400
+
+
+def test_owner_can_hide_and_delete_reviews(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    client.post("/api/reviews", json={"token": token, "rating": 2, "text": "별로였어요 그냥"})
+    assert client.get("/api/owner/reviews").status_code == 401
+    login(client)
+    rid = client.get("/api/owner/reviews").get_json()["reviews"][0]["id"]
+
+    assert client.post(f"/api/owner/reviews/{rid}/hidden", json={"hidden": True}).get_json()["hidden"] is True
+    assert client.get("/api/reviews").get_json() == {"count": 0, "average": None, "reviews": [], "more": False}
+    assert client.get("/api/owner/reviews").get_json()["reviews"][0]["hidden"] is True
+    assert client.get(f"/api/my/{token}").get_json()["bookings"][0]["review"]["hidden"] is True
+
+    client.post(f"/api/owner/reviews/{rid}/hidden", json={"hidden": False})
+    assert client.get("/api/reviews").get_json()["count"] == 1
+    assert client.delete(f"/api/owner/reviews/{rid}").status_code == 200
+    assert client.get("/api/owner/reviews").get_json()["reviews"] == []
+
+
+def test_reviews_page_and_paging(client):
+    am = client.app_module
+    assert client.get("/reviews").status_code == 200
+    client.get("/api/config")
+    for i in range(am.REVIEW_PAGE + 2):
+        client.post("/api/reviews", json={"token": past_booking(am, token=f"tok_paging_{i:04d}xx"), "rating": 4, "text": f"리뷰 번호 {i}"})
+        am_conn = am.database.connect(); am_conn.execute("DELETE FROM rate_events"); am_conn.close()
+    first = client.get("/api/reviews").get_json()
+    assert first["count"] == am.REVIEW_PAGE + 2 and len(first["reviews"]) == am.REVIEW_PAGE and first["more"] is True
+    assert first["reviews"][0]["text"] == f"리뷰 번호 {am.REVIEW_PAGE + 1}"  # 최신순
+    rest = client.get(f"/api/reviews?offset={am.REVIEW_PAGE}").get_json()
+    assert len(rest["reviews"]) == 2 and rest["more"] is False
+
+
+def test_review_stays_after_booking_is_purged(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    client.post("/api/reviews", json={"token": token, "rating": 5, "text": "오래 남는 리뷰"})
+    conn = am.database.connect()
+    conn.execute("DELETE FROM bookings")
+    conn.close()
+    assert client.get("/api/reviews").get_json()["count"] == 1

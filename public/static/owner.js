@@ -44,6 +44,7 @@ async function showOwner() {
   loadLedger();
   startWatching();
   refreshAi();
+  loadReviews();
 }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -521,3 +522,49 @@ function startWatching() {
   watchTimer = setInterval(checkNew, 30 * 1000);
 }
 function stopWatching() { clearInterval(watchTimer); watchTimer = null; lastSeenId = null; }
+
+// ===== 손님 리뷰 관리 (숨기기·다시 보이기·삭제) =====
+function reviewStars(n) { return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); }
+
+async function loadReviews() {
+  try {
+    const data = await api("/api/owner/reviews");
+    const list = $("reviewAdmin"); list.replaceChildren();
+    const hiddenN = data.reviews.filter(r => r.hidden).length;
+    $("reviewCount").textContent = data.reviews.length ? `${data.reviews.length}개` + (hiddenN ? ` · 숨김 ${hiddenN}` : "") : "";
+    if (!data.reviews.length) {
+      const p = document.createElement("p"); p.className = "hint"; p.textContent = "아직 리뷰가 없어요.";
+      list.append(p); return;
+    }
+    for (const r of data.reviews) list.append(reviewAdminCard(r));
+  } catch (e) { showStatus($("reviewStatus"), "err", e.message); }
+}
+
+function reviewAdminCard(r) {
+  const el = document.createElement("div"); el.className = "card rv-admin" + (r.hidden ? " canceled" : "");
+  const top = document.createElement("div"); top.className = "card-top";
+  const st = document.createElement("span"); st.className = "stars"; st.textContent = reviewStars(r.rating);
+  const who = document.createElement("span"); who.className = "who"; who.textContent = r.name;
+  top.append(st, who);
+  if (r.hidden) top.append(tag("숨김", "gray"));
+  const meta = document.createElement("div"); meta.className = "meta";
+  meta.textContent = `${r.menu_name} · ${r.visit_label} · 작성 ${r.created_at.slice(0, 10)}`;
+  const text = document.createElement("p"); text.className = "rv-text"; text.textContent = r.text;
+  const row = document.createElement("div"); row.className = "row";
+  const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "btn small ghost";
+  toggle.textContent = r.hidden ? "다시 보이기" : "숨기기";
+  toggle.addEventListener("click", async () => {
+    toggle.disabled = true;
+    try { await api(`/api/owner/reviews/${r.id}/hidden`, { method: "POST", body: JSON.stringify({ hidden: !r.hidden }) });
+      showStatus($("reviewStatus"), "ok", r.hidden ? "리뷰를 다시 보이게 했어요." : "리뷰를 숨겼어요."); }
+    catch (e) { showStatus($("reviewStatus"), "err", e.message); }
+    loadReviews();
+  });
+  row.append(toggle, confirmButton("삭제", "정말 삭제할까요?", "danger", async () => {
+    try { await api(`/api/owner/reviews/${r.id}`, { method: "DELETE" }); showStatus($("reviewStatus"), "ok", "리뷰를 삭제했어요."); }
+    catch (e) { showStatus($("reviewStatus"), "err", e.message); }
+    loadReviews();
+  }));
+  el.append(top, meta, text, row);
+  return el;
+}
