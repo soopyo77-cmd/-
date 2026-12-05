@@ -4,7 +4,7 @@
     { "source": "/", "destination": "/static/home.html" },
     { "source": "/book", "destination": "/static/book.html" },
     { "source": "/owner", "destination": "/static/owner.html" },
-    { "source": "/api/(.*)", "destination": "/api/index" }
+    { "source": "/api/(.*)", "destination": "/api/index?__path=$1" }
   ],
   "headers": [
     {

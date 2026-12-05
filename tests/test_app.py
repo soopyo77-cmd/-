@@ -261,3 +261,16 @@ def test_real_address_and_phone_in_messages(client):
     assert shop["phone"] == "0507-1480-1136" and "동탄순환대로 127-9" in shop["address"]
     sms_text = client.post("/api/bookings", json=booking(client.app_module)).get_json()["sms"]
     assert "0507-1480-1136" in sms_text and "우성애비뉴타워 3층 310호" in sms_text
+
+
+def test_vercel_rewritten_api_path_is_restored(client):
+    """버셀이 /api/config 를 /api/index?__path=config 로 바꿔 보내도 제대로 대답해요."""
+    am = client.app_module
+    assert client.get("/api/index?__path=config").get_json()["shop"]["phone"]
+    r = client.get(f"/api/index?__path=availability&date={open_day(am)}&menu=gel_one&designer=suah")
+    assert r.status_code == 200 and r.get_json()["times"]
+    r = client.post("/api/index?__path=bookings", json=booking(am))
+    assert r.status_code == 201
+    # __path 없이 /api/index 로 와도, 원래 주소 정보가 있으면 되돌려요
+    r = client.get("/api/index", headers={"X-Matched-Path": "/api/today"})
+    assert r.status_code == 200 and "times" in r.get_json()
