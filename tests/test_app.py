@@ -283,3 +283,16 @@ def test_cancel_message_points_to_booking_site(client):
     b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
     text = client.post(f"/api/owner/bookings/{b['id']}/cancel").get_json()["sms"]
     assert "다시 예약하시려면 https://tnl-booking.vercel.app 를 이용해주세요." in text
+
+
+def test_availability_all_matches_single_day(client):
+    """14일치를 한 번에 받아도 날짜 하나씩 물어본 것과 똑같아요."""
+    am = client.app_module
+    client.post("/api/bookings", json=booking(am, start=14 * 60))
+    all_days = client.get("/api/availability-all?menu=gel_one&designer=suah").get_json()["days"]
+    d = open_day(am)
+    single = client.get(f"/api/availability?date={d}&menu=gel_one&designer=suah").get_json()["times"]
+    assert all_days[d] == single
+    assert len(all_days) == len([x for x in am.open_days() if not x["closed"]])
+    body = client.get("/api/availability-all?menu=gel_one&designer=any").get_data(as_text=True)
+    assert "테스트" not in body and "010" not in body

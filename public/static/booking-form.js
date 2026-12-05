@@ -42,24 +42,45 @@ const BookingForm = (() => {
   }
 
   // 고른 조건이 바뀌면 서버에 빈 시간을 물어봐요
-  async function loadTimes() {
-    times = [];
-    if (!pick.menu || !pick.designer || !pick.date) { render(); return; }
-    const req = ++timesRequest;
-    const q = new URLSearchParams({ date: pick.date, menu: pick.menu, designer: pick.designer });
-    try {
-      const r = await fetch("/api/availability?" + q);
-      const data = await r.json();
-      if (req !== timesRequest) return; // 더 새로운 요청이 있으면 무시
-      times = data.times || [];
-    } catch (e) {
-      times = [];
-    }
-    if (pick.start !== null && !times.some(t => t.start === pick.start && t.available)) {
+  // 시술+선생님별로 14일치 빈 시간을 한 번에 받아서 기억해둬요 → 날짜를 누르면 바로 보여요
+  const cache = {};          // "시술|선생님" → { days: {날짜: [시간들]}, at: 받은 시각 }
+  let loading = false;
+  const inflight = {};       // 지금 서버에 물어보는 중인 것
+  const FRESH_MS = 60 * 1000; // 1분 지나면 새로 받아요
+
+  function keyOf() { return pick.menu + "|" + pick.designer; }
+
+  function applyTimes() {
+    const entry = cache[keyOf()];
+    times = (entry && pick.date && entry.days[pick.date]) || [];
+    if (pick.start !== null && entry && !times.some(t => t.start === pick.start && t.available)) {
       if (opts.onStartUnavailable) opts.onStartUnavailable(pick.start);
       pick.start = null;
     }
-    render();
+  }
+
+  async function loadTimes(force) {
+    if (!pick.menu || !pick.designer) { times = []; render(); return; }
+    const key = keyOf();
+    const entry = cache[key];
+    applyTimes();
+    render();  // 누르자마자 화면 먼저 바꾸기 (기억해둔 시간이 있으면 바로 보여요)
+    if (entry && !force && Date.now() - entry.at < FRESH_MS) return;
+    const req = ++timesRequest;
+    loading = !entry;
+    if (loading) render();
+    // 같은 걸 이미 물어보는 중이면 새로 묻지 않고 그 대답을 같이 기다려요
+    if (!inflight[key] || force) {
+      inflight[key] = fetch("/api/availability-all?" + new URLSearchParams({ menu: pick.menu, designer: pick.designer }), { cache: "no-store" })
+        .then(r => r.json())
+        .then(data => { cache[key] = { days: data.days || {}, at: Date.now() }; })
+        .catch(() => { /* 인터넷이 끊기면 기억해둔 값을 그대로 써요 */ })
+        .finally(() => { delete inflight[key]; });
+    }
+    await inflight[key];
+    if (req !== timesRequest) return; // 그사이 다른 걸 골랐으면 무시
+    loading = false;
+    if (keyOf() === key) { applyTimes(); render(); }
   }
 
   function render() {
@@ -103,7 +124,9 @@ const BookingForm = (() => {
     }
     $("pickDesigner").textContent = pick.designer ? designerName(pick.designer) : "";
 
-    const dr = $("dayRow"); dr.innerHTML = "";
+    const dr = $("dayRow");
+    const keepScroll = dr.scrollLeft;  // 옆으로 넘겨둔 위치를 기억했다가 그대로 둬요
+    dr.innerHTML = "";
     for (const d of config.days) {
       const b = document.createElement("button");
       b.type = "button";
@@ -114,14 +137,17 @@ const BookingForm = (() => {
       const w = document.createElement("small"); w.textContent = d.closed ? "휴무" : d.weekday;
       const n = document.createElement("b"); n.textContent = d.day;
       b.append(w, n);
-      b.addEventListener("click", () => { pick.date = d.date; pick.start = null; loadTimes(); });
+      b.addEventListener("click", () => { pick.date = d.date; pick.start = null; loadTimes(); });  // 기억해둔 시간으로 바로 보여줘요
       dr.append(b);
     }
+    dr.scrollLeft = keepScroll;
     $("pickDate").textContent = pick.date ? dayOf(pick.date).label : "";
 
     const tg = $("timeGrid"); tg.innerHTML = "";
     if (!pick.menu || !pick.designer || !pick.date) {
       $("timeHint").textContent = "시술, 선생님, 날짜를 먼저 골라 주세요.";
+    } else if (loading && !times.length) {
+      $("timeHint").textContent = "예약 가능한 시간을 불러오는 중이에요…";
     } else {
       for (const t of times) {
         const b = document.createElement("button");
@@ -175,8 +201,9 @@ const BookingForm = (() => {
     try {
       const r = await fetch(opts.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) { showStatus(st, "err", data.error || "예약하지 못했어요. 다시 눌러 주세요."); loadTimes(); return; }
+      if (!r.ok) { showStatus(st, "err", data.error || "예약하지 못했어요. 다시 눌러 주세요."); loadTimes(true); return; }
       st.hidden = true;
+      for (const k in cache) delete cache[k];  // 예약이 생겼으니 기억해둔 시간은 버려요
       opts.onDone(data, data.booking.phone);
     } catch (e) {
       showStatus(st, "err", "인터넷 연결을 확인하고 다시 눌러 주세요.");

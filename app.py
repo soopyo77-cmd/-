@@ -130,10 +130,10 @@ def free_designer(busy, wanted, start, end):
     return None
 
 
-def available_starts(conn, date, menu_id, designer):
+def available_starts(conn, date, menu_id, designer, busy=None):
     menu = menu_of(menu_id)
     now = now_kst()
-    busy = busy_ranges(conn, date)
+    busy = busy_ranges(conn, date) if busy is None else busy
     now_min = now.hour * 60 + now.minute if date == now.date().isoformat() else -1
     out = []
     for t in range(SHOP["open"], SHOP["close"], SHOP["step"]):
@@ -268,6 +268,32 @@ def api_today():
         return jsonify(date=today["date"], label=today["label"], closed=False, times=times)
     finally:
         conn.close()
+
+
+@app.get("/api/availability-all")
+def api_availability_all():
+    """예약 가능한 14일치 빈 시간을 한 번에 알려줘요. 날짜를 누를 때마다 서버에 묻지 않아도 돼서 빨라요.
+    손님 이름·번호는 보내지 않고 시간만 보내요."""
+    menu_id = request.args.get("menu", "")
+    designer = request.args.get("designer", "any")
+    if not menu_of(menu_id) or (designer != "any" and not designer_of(designer)):
+        return jsonify(days={})
+    days = [d for d in open_days() if not d["closed"]]
+    if not days:
+        return jsonify(days={})
+    conn = database.connect()
+    try:
+        rows = conn.fetchall(
+            'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\'',
+            (days[0]["date"], days[-1]["date"]))
+    finally:
+        conn.close()
+    busy_by_date = {}
+    for r in rows:
+        busy_by_date.setdefault(r["date"], []).append((r["designer"], r["start"], r["end"]))
+    result = {d["date"]: available_starts(None, d["date"], menu_id, designer, busy_by_date.get(d["date"], []))
+              for d in days}
+    return jsonify(days=result)
 
 
 @app.get("/api/availability")
@@ -445,6 +471,8 @@ def api_health():
     problems = setup_problems()
     return jsonify(ok=not problems, problems=problems,
                    database="postgres" if database.database_url() else "sqlite",
+                   database_region=database.database_region(),
+                   server_region=os.environ.get("VERCEL_REGION", ""),
                    server="vercel" if ON_SERVER else "local"), (200 if not problems else 503)
 
 

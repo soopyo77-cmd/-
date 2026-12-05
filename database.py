@@ -76,6 +76,14 @@ def database_url():
     return os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
 
 
+def database_region():
+    """데이터베이스가 있는 지역 이름만 알려줘요 (예: ap-southeast-1). 비밀번호 같은 건 절대 보여주지 않아요."""
+    import re
+    url = database_url() or ""
+    m = re.search(r"\.([a-z]{2}-[a-z]+-\d)\.aws\.neon\.tech", url) or re.search(r"\.([a-z]+-[a-z]+\d?)\.azure\.neon\.tech", url)
+    return m.group(1) if m else ""
+
+
 def sqlite_path():
     return os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "salon.db"))
 
