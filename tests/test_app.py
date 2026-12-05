@@ -688,14 +688,14 @@ def test_kakao_channel_link(client, monkeypatch):
 
 
 # ===== 손님 리뷰 =====
-def past_booking(am, token="tok_past_visit_123456", name="김민지"):
-    """어제 다녀간 손님의 예약을 장부에 바로 넣어요."""
-    yesterday = (am.now_kst().date() - timedelta(days=1)).isoformat()
+def past_booking(am, token="tok_past_visit_123456", name="김민지", days_ago=1, phone="010-1111-2222", start=600, end=640):
+    """며칠 전(기본: 어제) 다녀간 손님의 예약을 장부에 바로 넣어요."""
+    day = (am.now_kst().date() - timedelta(days=days_ago)).isoformat()
     conn = am.database.connect()
     conn.insert(
         'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at, code, token) '
-        "VALUES (?, 600, 640, 'suah', 'gel_one', ?, '010-1111-2222', '', 'online', 'booked', 'x', 'ABCDEFGH', ?)",
-        (yesterday, name, token))
+        "VALUES (?, ?, ?, 'suah', 'gel_one', ?, ?, '', 'online', 'booked', 'x', 'ABCDEFGH', ?)",
+        (day, start, end, name, phone, token))
     conn.close()
     return token
 
@@ -795,3 +795,71 @@ def test_review_stays_after_booking_is_purged(client):
     conn.execute("DELETE FROM bookings")
     conn.close()
     assert client.get("/api/reviews").get_json()["count"] == 1
+
+
+def test_review_only_within_7_days(client):
+    am = client.app_module
+    client.get("/api/config")
+    old = past_booking(am, token="tok_eight_days_ago_1", days_ago=8)
+    ok = past_booking(am, token="tok_seven_days_ago_1", days_ago=7)
+    b = client.get(f"/api/my/{old}").get_json()["bookings"][0]
+    assert b["can_review"] is False and "7일" in b["review_note"]
+    r = client.post("/api/reviews", json={"token": old, "rating": 5, "text": "늦게 쓰는 리뷰"})
+    assert r.status_code == 400 and "7일" in r.get_json()["error"]
+    assert client.post("/api/reviews", json={"token": ok, "rating": 5, "text": "딱 7일째 리뷰"}).status_code == 200
+
+
+def test_review_allowed_once_treatment_started(client, monkeypatch):
+    """QR은 시술이 끝나자마자 찍으니까, 예약 끝나는 시간 전이라도 시술이 시작됐으면 쓸 수 있어요."""
+    from datetime import datetime
+    am = client.app_module
+    client.get("/api/config")
+    now = datetime.now(am.KST).replace(hour=14, minute=30, second=0, microsecond=0)
+    monkeypatch.setattr(am, "now_kst", lambda: now)
+    started = past_booking(am, token="tok_started_today_1", days_ago=0, start=14 * 60, end=15 * 60)
+    later = past_booking(am, token="tok_later_today_01", days_ago=0, start=16 * 60, end=17 * 60)
+    assert client.post("/api/reviews", json={"token": started, "rating": 5, "text": "방금 끝났어요"}).status_code == 200
+    r = client.post("/api/reviews", json={"token": later, "rating": 5, "text": "아직 시작 전"})
+    assert r.status_code == 400 and "시술을 받은 뒤" in r.get_json()["error"]
+
+
+def test_counter_qr_phone_only_review(client):
+    am = client.app_module
+    assert client.get("/review").status_code == 200
+    client.get("/api/config")
+    past_booking(am, token="tok_counter_qr_0001", phone="010-5555-6666", name="최수빈")
+    past_booking(am, token="tok_counter_qr_old1", phone="010-5555-6666", days_ago=10)
+
+    assert client.post("/api/reviews/find", json={"phone": "010-9999-0000"}).status_code == 404
+    r = client.post("/api/reviews/find", json={"phone": "01055556666"})
+    assert r.status_code == 200
+    found = r.get_json()["bookings"]
+    assert len(found) == 1 and found[0]["name"] == "최*빈" and "token" not in found[0]
+    ticket = found[0]["ticket"]
+
+    # 표를 고치면 안 돼요
+    bad = ticket[:-1] + ("0" if ticket[-1] != "0" else "1")
+    assert client.post("/api/reviews", json={"ticket": bad, "rating": 5, "text": "가짜 표로 쓰기"}).status_code == 400
+    assert client.post("/api/reviews", json={"ticket": ticket, "rating": 5, "text": "번호만 넣고 썼어요"}).status_code == 200
+    # 표로는 리뷰를 지울 수 없어요 (지우기는 손님 확인 링크로만)
+    assert client.post("/api/reviews/delete", json={"ticket": ticket}).status_code == 400
+    assert client.get("/api/reviews").get_json()["count"] == 1
+
+    r = client.post("/api/reviews/find", json={"phone": "010-5555-6666"})
+    assert r.status_code == 409 and r.get_json()["all_done"] is True
+
+
+def test_owner_review_qr_images(client):
+    am = client.app_module
+    client.get("/api/config")
+    past_booking(am, token="tok_owner_qr_00001")
+    assert client.get("/api/owner/review-qr.svg").status_code == 401
+    login(client)
+    yesterday = (am.now_kst().date() - timedelta(days=1)).isoformat()
+    b = client.get(f"/api/owner/bookings?date={yesterday}").get_json()["bookings"][0]
+    assert b["review_qr"] is True and b["reviewed"] is False and "token" not in b
+    r = client.get(f"/api/owner/bookings/{b['id']}/review-qr.svg")
+    assert r.status_code == 200 and r.mimetype == "image/svg+xml" and b"<svg" in r.data
+    r = client.get("/api/owner/review-qr.svg")
+    assert r.status_code == 200 and b"<svg" in r.data
+    assert client.get("/api/owner/bookings/99999/review-qr.svg").status_code == 404

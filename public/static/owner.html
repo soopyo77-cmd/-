@@ -125,6 +125,14 @@
     <section class="step" id="reviewBox">
       <h2>손님 리뷰 <span class="pick" id="reviewCount"></span></h2>
       <p class="hint">숨긴 리뷰는 리뷰 보기 화면에 안 보여요. 다시 보이게 할 수도 있어요.</p>
+      <div class="counter-qr">
+        <img id="counterQr" alt="카운터용 리뷰 QR 코드" width="120" height="120">
+        <div class="col">
+          <b>카운터용 리뷰 QR</b>
+          <p class="hint">인쇄해서 카운터에 붙여 두세요. 손님이 찍고 <b>휴대폰 번호만</b> 넣으면 리뷰를 써요. (방문 후 7일 안)</p>
+          <a class="btn small ghost" href="/static/review-poster.html" target="_blank" rel="noopener">🖨️ 인쇄용 화면 열기</a>
+        </div>
+      </div>
       <div class="status" id="reviewStatus" hidden></div>
       <div id="reviewAdmin" class="col"></div>
     </section>
@@ -132,6 +140,14 @@
 </div>
 
 <!-- AI가 찾은 예약 확인창 -->
+<!-- 손님별 리뷰 QR -->
+<dialog id="qrDialog" class="ai-dialog qr-dialog" aria-labelledby="qrTitle">
+  <h2 id="qrTitle">리뷰 QR</h2>
+  <img id="qrImg" alt="리뷰 QR 코드" width="260" height="260">
+  <p class="hint">손님 폰 카메라로 찍으면 번호 입력 없이 바로 리뷰를 쓸 수 있어요. 방문 후 7일 동안 쓸 수 있어요.</p>
+  <button class="btn" id="qrClose" type="button">닫기</button>
+</dialog>
+
 <dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiDialogTitle">
   <h2 id="aiDialogTitle">✨ 이 예약을 잡을까요?</h2>
   <dl class="summary" id="aiSummary"></dl>

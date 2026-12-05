@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>리뷰 QR 인쇄 · 티앤리 동탄호수점</title>
+<link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
+<link rel="stylesheet" href="/static/poster.css">
+</head>
+<body>
+<div class="tools">
+  <button type="button" id="printBtn">🖨️ 인쇄하기</button>
+  <span>A4 한 장에 맞춰 나와요. 관리자로 로그인한 상태에서만 QR이 보여요.</span>
+</div>
+<main class="poster">
+  <p class="logo">TANRY</p>
+  <div class="line"></div>
+  <p class="sub">Nail · Eyelashes · Waxing</p>
+  <h1>오늘 시술, 어떠셨나요?</h1>
+  <p class="lead">QR을 찍고 휴대폰 번호만 넣으면<br>바로 리뷰를 남길 수 있어요</p>
+  <img id="qr" src="/api/owner/review-qr.svg" alt="리뷰 QR 코드" width="300" height="300">
+  <p class="small">방문 후 7일 안에 남겨 주세요<br>이름은 김*지처럼 가려서 보여요</p>
+  <p class="branch">동탄호수점</p>
+</main>
+<script src="/static/review-poster.js"></script>
+</body>
+</html>

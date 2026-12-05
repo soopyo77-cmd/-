@@ -466,8 +466,10 @@ def public_booking(b, conn=None):
     }
     if conn is not None:
         r = conn.fetchone("SELECT * FROM reviews WHERE booking_id = ?", (b["id"],))
+        problem = review_problem(b)
         out["review"] = public_review(r) if r else None
-        out["can_review"] = status == "done" and not r
+        out["can_review"] = not problem and not r
+        out["review_note"] = problem if not r else ""
     return out
 
 
@@ -531,7 +533,36 @@ def api_my_lookup():
 REVIEW_MIN_TEXT = 5
 REVIEW_MAX_TEXT = 500
 REVIEW_PAGE = 20
-REVIEW_MAX_PER_HOUR = 10   # 같은 곳에서 1시간에 리뷰 쓰기·지우기 10번까지
+REVIEW_DAYS = 7            # 방문한 날로부터 7일 안에만 리뷰를 쓸 수 있어요
+REVIEW_MAX_PER_HOUR = 30   # 같은 곳에서 1시간에 리뷰 쓰기·지우기 30번까지 (가게 와이파이를 같이 쓰는 손님들 생각)
+FIND_MAX_PER_HOUR = 20     # 카운터 QR: 같은 곳에서 1시간에 번호로 찾기 20번까지
+
+
+def review_problem(b):
+    """이 예약에 지금 리뷰를 쓸 수 없는 이유 (쓸 수 있으면 빈 글자)."""
+    now = now_kst()
+    today = now.date()
+    if b["status"] != "booked":
+        return "취소된 예약에는 리뷰를 쓸 수 없어요."
+    if (b["date"], b["start"]) > (today.isoformat(), now.hour * 60 + now.minute):
+        return "리뷰는 시술을 받은 뒤에 쓸 수 있어요."
+    if b["date"] < (today - timedelta(days=REVIEW_DAYS)).isoformat():
+        return f"리뷰는 방문 후 {REVIEW_DAYS}일 안에만 쓸 수 있어요."
+    return ""
+
+
+def review_ticket(b):
+    """카운터 QR로 번호를 넣은 손님에게 주는, 그 예약 리뷰 전용 표 (서버만 만들 수 있어요)."""
+    sig = hmac.new(app.secret_key.encode(), f"review|{b['id']}|{b['phone']}".encode(), "sha256").hexdigest()[:32]
+    return f"{b['id']}.{sig}"
+
+
+def booking_from_ticket(conn, ticket):
+    m = re.fullmatch(r"(\d{1,12})\.([0-9a-f]{32})", str(ticket or ""))
+    if not m:
+        return None
+    b = conn.fetchone("SELECT * FROM bookings WHERE id = ?", (int(m.group(1)),))
+    return b if b and hmac.compare_digest(review_ticket(b), m.group(0)) else None
 
 
 def public_review(r):
@@ -567,13 +598,16 @@ def api_reviews():
     return jsonify(count=n, average=avg, reviews=items, more=len(rows) > REVIEW_PAGE)
 
 
-def review_booking(conn, data):
-    """리뷰를 쓰거나 지우려는 손님의 예약을 확인 링크 값(token)으로 찾아요."""
+def review_booking(conn, data, allow_ticket=True):
+    """리뷰를 쓰거나 지우려는 손님의 예약을 찾아요.
+    확인 링크 값(token: 문자 링크·손님별 QR) 또는 카운터 QR에서 받은 표(ticket, 쓰기만 가능)."""
     who = client_key()
     if count_events(conn, "review", who, 3600) >= REVIEW_MAX_PER_HOUR:
         raise TooManyRequests("잠시 후 다시 시도해 주세요.")
     token = str(data.get("token") or "")[:64]
     b = conn.fetchone("SELECT * FROM bookings WHERE token = ?", (token,)) if len(token) >= 10 else None
+    if not b and allow_ticket and data.get("ticket"):
+        b = booking_from_ticket(conn, data.get("ticket"))
     add_event(conn, "review", who)
     if not b:
         raise BookingError("예약을 찾을 수 없어요. 내 예약 확인에서 다시 찾아 주세요.")
@@ -598,8 +632,9 @@ def api_review_create():
     conn = database.connect()
     try:
         b = review_booking(conn, data)
-        if not booking_finished(b):
-            return jsonify(error="리뷰는 시술을 받은 뒤에 쓸 수 있어요."), 400
+        problem = review_problem(b)
+        if problem:
+            return jsonify(error=problem), 400
         if conn.fetchone("SELECT id FROM reviews WHERE booking_id = ?", (b["id"],)):
             return jsonify(error="이 예약에는 이미 리뷰를 남기셨어요."), 409
         menu = menu_of(b["menu"])
@@ -622,11 +657,55 @@ def api_review_delete():
     data = request.get_json(silent=True) or {}
     conn = database.connect()
     try:
-        b = review_booking(conn, data)
+        b = review_booking(conn, data, allow_ticket=False)
         conn.execute("DELETE FROM reviews WHERE booking_id = ?", (b["id"],))
         return jsonify(ok=True)
     except BookingError as e:
         return jsonify(error=str(e)), e.status
+    finally:
+        conn.close()
+
+
+@app.get("/review")
+def review_write_page():
+    return send_from_directory(STATIC_DIR, "review.html")
+
+
+@app.post("/api/reviews/find")
+def api_review_find():
+    """카운터 QR: 휴대폰 번호만 넣으면 최근 7일 안에 다녀간, 아직 리뷰 안 쓴 예약을 찾아요."""
+    data = request.get_json(silent=True) or {}
+    try:
+        phone = normalize_phone(data.get("phone"))
+    except BookingError as e:
+        return jsonify(error=str(e)), 400
+    conn = database.connect()
+    try:
+        who, blocked = lookup_guard(conn)
+        if blocked:
+            return blocked
+        if count_events(conn, "review_find", who, 3600) >= FIND_MAX_PER_HOUR:
+            return jsonify(error="잠시 후 다시 시도해 주세요."), 429
+        add_event(conn, "review_find", who)
+        since = (now_kst().date() - timedelta(days=REVIEW_DAYS)).isoformat()
+        rows = conn.fetchall(
+            "SELECT * FROM bookings WHERE phone = ? AND status = 'booked' AND date >= ? ORDER BY date DESC, start DESC",
+            (phone, since))
+        rows = [b for b in rows if not review_problem(b)]
+        if not rows:
+            add_event(conn, "lookup_fail", who)
+            return jsonify(error=f"최근 {REVIEW_DAYS}일 안에 다녀가신 예약을 찾지 못했어요. 예약할 때 쓴 번호인지 확인해 주세요."), 404
+        done = {r["booking_id"] for r in conn.fetchall(
+            "SELECT booking_id FROM reviews WHERE booking_id IN (%s)" % ",".join("?" * len(rows)), tuple(b["id"] for b in rows))}
+        todo = [b for b in rows if b["id"] not in done]
+        if not todo:
+            return jsonify(error="이미 리뷰를 남겨 주셨어요. 감사합니다!", all_done=True), 409
+        out = []
+        for b in todo:
+            info = booking_summary(b)
+            out.append({"ticket": review_ticket(b), "date_label": info["date_label"], "menu_name": info["menu_name"],
+                        "name": mask_name(b["name"])})
+        return jsonify(bookings=out)
     finally:
         conn.close()
 
@@ -698,6 +777,11 @@ def row_to_dict(conn, r):
     b.update(booking_summary(b))
     b["messages"] = conn.fetchall(
         "SELECT kind, phone, text, status, sent_at FROM messages WHERE booking_id = ? ORDER BY id", (r["id"],))
+    today = now_kst().date()
+    b["reviewed"] = bool(conn.fetchone("SELECT id FROM reviews WHERE booking_id = ?", (r["id"],)))
+    b["review_qr"] = (b["status"] == "booked" and not b["reviewed"]
+                      and (today - timedelta(days=REVIEW_DAYS)).isoformat() <= b["date"] <= today.isoformat())
+    b.pop("token", None)  # 확인 링크 값은 QR 그림으로만 보여줘요
     return b
 
 
@@ -849,6 +933,44 @@ def api_delete(booking_id):
         return jsonify(ok=True)
     finally:
         conn.close()
+
+
+def site_url():
+    host = request.host_url.rstrip("/")
+    return "https://" + host.split("://", 1)[1] if ON_SERVER else host
+
+
+def qr_svg(url):
+    """주소 → QR 그림(SVG)."""
+    import io
+    import segno
+    buf = io.BytesIO()
+    segno.make(url, error="m").save(buf, kind="svg", scale=10, border=2, dark="#2a2230", light="#ffffff",
+                                    xmldecl=False, svgns=True)
+    resp = app.response_class(buf.getvalue(), mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/owner/bookings/<int:booking_id>/review-qr.svg")
+@owner_required
+def api_owner_review_qr(booking_id):
+    """손님별 리뷰 QR: 손님 폰으로 찍으면 아무것도 입력하지 않고 바로 리뷰를 써요."""
+    conn = database.connect()
+    try:
+        b = load_booking(conn, booking_id)
+    finally:
+        conn.close()
+    if not b or not b.get("token"):
+        return jsonify(error="예약을 찾을 수 없어요."), 404
+    return qr_svg(f"{site_url()}/my/{b['token']}#review")
+
+
+@app.get("/api/owner/review-qr.svg")
+@owner_required
+def api_owner_counter_qr():
+    """카운터에 붙여 둘 리뷰 QR (휴대폰 번호만 넣고 써요)."""
+    return qr_svg(f"{site_url()}/review")
 
 
 @app.get("/api/owner/reviews")

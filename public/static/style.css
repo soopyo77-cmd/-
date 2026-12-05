@@ -318,3 +318,16 @@ dialog.drawer[open] { animation: drawer-in 0.22s ease-out; }
 @media (prefers-color-scheme: dark) { .star-pick button.on { color: #f2c14e; } }
 .rv-admin .rv-text { margin: 0; font-size: 0.92rem; }
 .status a { color: inherit; font-weight: 700; }
+
+/* ===== 리뷰 QR ===== */
+button.chip { font: inherit; font-weight: 600; cursor: pointer; }
+.chip.on { background: var(--accent); color: var(--paper); }
+.rv-for { margin: 0; font-weight: 700; }
+.qr-dialog { align-items: center; text-align: center; }
+.qr-dialog img { width: min(260px, 70vw); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
+.qr-dialog .btn { align-self: stretch; }
+.counter-qr { display: flex; gap: 14px; align-items: center; border: 1px dashed var(--line); border-radius: 12px; padding: 12px; }
+.counter-qr img { width: 120px; height: 120px; flex: 0 0 auto; border-radius: 6px; background: #fff; }
+.counter-qr .col { gap: 6px; min-width: 0; }
+.counter-qr .hint { margin: 0; }
+.counter-qr .btn { align-self: flex-start; }

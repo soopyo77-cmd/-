@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131a" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<title>리뷰 남기기 · 티앤리 동탄호수점</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
+<link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/dongtan">← 동탄호수점</a>
+  <div class="brand">
+    <h1 class="logo-mini">TANRY</h1>
+    <p class="brand-sub"><b>동탄호수점</b> · 리뷰 남기기</p>
+  </div>
+
+  <!-- 1) 휴대폰 번호로 찾기 -->
+  <section class="step" id="findBox">
+    <h2>오늘 시술 어떠셨나요?</h2>
+    <p class="hint">예약할 때 쓴 휴대폰 번호만 넣으면 바로 리뷰를 쓸 수 있어요. (방문 후 7일 안)</p>
+    <form id="findForm" class="col">
+      <label class="field"><span>휴대폰 번호</span><input id="phone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required></label>
+      <button class="btn" type="submit" id="findBtn">리뷰 쓰러 가기</button>
+      <div class="status" id="findStatus" hidden></div>
+    </form>
+  </section>
+
+  <!-- 2) 예약 고르기 + 리뷰 쓰기 -->
+  <section class="step" id="writeBox" hidden>
+    <h2>리뷰 남기기</h2>
+    <div id="pickBox" class="col"></div>
+    <div id="formBox"></div>
+  </section>
+
+  <a class="btn ghost" href="/reviews">다른 손님 리뷰 보기</a>
+  <p class="footer"><a href="/privacy">개인정보처리방침</a></p>
+</div>
+<script src="/static/review-form.js"></script>
+<script src="/static/review.js"></script>
+</body>
+</html>

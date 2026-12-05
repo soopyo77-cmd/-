@@ -357,6 +357,7 @@ function card(b) {
   const who = document.createElement("span"); who.className = "who"; who.textContent = b.name;
   top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
   if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
+  if (b.reviewed) top.append(tag("★ 리뷰 완료"));
   const meta = document.createElement("div"); meta.className = "meta";
   meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
   const row = document.createElement("div"); row.className = "row";
@@ -365,6 +366,12 @@ function card(b) {
   smsBtn.type = "button"; smsBtn.className = "btn small ghost"; smsBtn.textContent = `보낸 문자 ${b.messages.length}`;
   smsBtn.addEventListener("click", () => showSms(b.id));
   row.append(smsBtn);
+  if (b.review_qr) {
+    const qr = document.createElement("button");
+    qr.type = "button"; qr.className = "btn small ghost"; qr.textContent = "리뷰 QR";
+    qr.addEventListener("click", () => openQr(b));
+    row.append(qr);
+  }
 
   if (b.status === "booked") {
     const remind = document.createElement("button");
@@ -526,7 +533,17 @@ function stopWatching() { clearInterval(watchTimer); watchTimer = null; lastSeen
 // ===== 손님 리뷰 관리 (숨기기·다시 보이기·삭제) =====
 function reviewStars(n) { return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); }
 
+// 손님별 리뷰 QR (손님 폰으로 찍으면 바로 리뷰 쓰기)
+function openQr(b) {
+  $("qrTitle").textContent = `${b.name} 님 리뷰 QR`;
+  $("qrImg").src = `/api/owner/bookings/${b.id}/review-qr.svg`;
+  $("qrDialog").showModal();
+}
+$("qrClose").addEventListener("click", () => $("qrDialog").close());
+$("qrDialog").addEventListener("close", () => { $("qrImg").removeAttribute("src"); loadLedger(); loadReviews(); });
+
 async function loadReviews() {
+  if (!$("counterQr").getAttribute("src")) $("counterQr").src = "/api/owner/review-qr.svg";
   try {
     const data = await api("/api/owner/reviews");
     const list = $("reviewAdmin"); list.replaceChildren();

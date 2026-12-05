@@ -13,8 +13,9 @@ function formatPhone(v) {
 
 let shown = [];      // 지금 화면에 보이는 예약
 let myToken = null;  // 이 예약의 확인 링크 값 (리뷰 쓰기·지우기에 써요)
+const wantReview = location.hash === "#review";  // 가게에서 보여준 리뷰 QR로 들어왔는지
 
-function stars(n) { return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); }
+const stars = ReviewForm.stars;
 
 // 내가 쓴 리뷰 (지우기 버튼 포함)
 function myReview(b) {
@@ -48,50 +49,6 @@ function myReview(b) {
   return box;
 }
 
-// 리뷰 쓰기 칸 (방문을 마친 예약에만 보여요)
-function reviewForm(b) {
-  const form = document.createElement("form"); form.className = "rv-form col";
-  const h = document.createElement("h3"); h.textContent = "리뷰 남기기";
-  let rating = 0;
-  const pick = document.createElement("div"); pick.className = "star-pick"; pick.setAttribute("role", "radiogroup"); pick.setAttribute("aria-label", "별점");
-  const btns = [];
-  for (let i = 1; i <= 5; i++) {
-    const s = document.createElement("button"); s.type = "button"; s.textContent = "★";
-    s.setAttribute("role", "radio"); s.setAttribute("aria-label", `${i}점`); s.setAttribute("aria-checked", "false");
-    s.addEventListener("click", () => {
-      rating = i;
-      btns.forEach((x, k) => { x.classList.toggle("on", k < i); x.setAttribute("aria-checked", String(k + 1 === i)); });
-    });
-    btns.push(s); pick.append(s);
-  }
-  const label = document.createElement("label"); label.className = "field";
-  const span = document.createElement("span"); span.textContent = "후기";
-  const ta = document.createElement("textarea"); ta.maxLength = 500; ta.rows = 4; ta.placeholder = "시술은 어떠셨나요? 디자인, 유지력, 분위기 등 자유롭게 남겨 주세요.";
-  label.append(span, ta);
-  const count = document.createElement("p"); count.className = "hint rv-len"; count.textContent = "0 / 500";
-  ta.addEventListener("input", () => { count.textContent = `${ta.value.length} / 500`; });
-  const note = document.createElement("p"); note.className = "hint"; note.textContent = `이름은 ${b.name}처럼 가려서 보여요. 휴대폰 번호는 보이지 않아요.`;
-  const submit = document.createElement("button"); submit.className = "btn"; submit.type = "submit"; submit.textContent = "리뷰 등록하기";
-  const status = document.createElement("div"); status.className = "status"; status.hidden = true;
-  form.append(h, pick, label, count, note, submit, status);
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-    if (!rating) { showStatus(status, "err", "별점을 골라 주세요."); return; }
-    if (ta.value.trim().length < 5) { showStatus(status, "err", "후기를 5자 이상 써 주세요."); return; }
-    submit.disabled = true; submit.textContent = "등록하는 중…";
-    try {
-      const r = await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: myToken, rating, text: ta.value }) });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || "리뷰를 등록하지 못했어요.");
-      b.review = data.review; b.can_review = false; b.justReviewed = true; render(shown);
-    } catch (err) {
-      submit.disabled = false; submit.textContent = "리뷰 등록하기";
-      showStatus(status, "err", err instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : err.message);
-    }
-  });
-  return form;
-}
-
 function render(bookings) {
   shown = bookings;
   const box = $("result"); box.replaceChildren();
@@ -108,18 +65,24 @@ function render(bookings) {
     }
     card.append(st, when, dl);
     if (myToken && b.review) {
-      if (b.justReviewed) {
-        const ok = document.createElement("div"); ok.className = "status ok";
-        const link = document.createElement("a"); link.href = "/reviews"; link.textContent = "리뷰 보기";
-        ok.append("리뷰를 남겨 주셔서 감사해요! ", link);
-        card.append(ok);
-      }
+      if (b.justReviewed) card.append(ReviewForm.thanks());
       card.append(myReview(b));
-    } else if (myToken && b.can_review) card.append(reviewForm(b));
+    } else if (myToken && b.can_review) {
+      card.append(ReviewForm.build({ cred: { token: myToken }, maskedName: b.name, onDone(review) {
+        b.review = review; b.can_review = false; b.justReviewed = true; render(shown);
+      } }));
+    } else if (myToken && b.review_note && (b.status === "done" || wantReview)) {
+      // 7일이 지났거나, 시술 전에 리뷰 QR을 찍은 경우
+      const note = document.createElement("p"); note.className = "hint rv-note"; note.textContent = b.review_note;
+      card.append(note);
+    }
     box.append(card);
   }
   $("resultBox").hidden = false;
   $("lookupBox").hidden = true;
+  // 리뷰 QR로 들어왔으면 리뷰 칸을 바로 보여줘요
+  const target = wantReview && box.querySelector(".rv-form, .rv-mine, .rv-note");
+  if (target) { $("resultTitle").textContent = "리뷰 남기기"; target.scrollIntoView({ block: "center" }); }
 }
 
 // 가게 전화번호
