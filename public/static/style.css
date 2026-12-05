@@ -54,6 +54,12 @@ body {
   border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
 .opt b { font-family: var(--round); font-weight: 700; }
+/* 메뉴 사진: 칸 위쪽에 4:3 비율로 꽉 차게 */
+.opt.has-thumb { padding: 0 0 10px; overflow: hidden; gap: 0; }
+.opt.has-thumb b, .opt.has-thumb small { padding: 0 12px; }
+.opt.has-thumb b { margin-top: 8px; }
+.thumb { display: block; width: 100%; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--accent-soft); }
+.opt[aria-pressed="true"] .thumb { outline: 3px solid var(--accent); outline-offset: -3px; }
 .cat { grid-column: 1 / -1; margin: 6px 0 -2px; font-family: var(--round); font-size: 0.85rem; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; }
 .cat:first-child { margin-top: 0; }
 .cat-note { grid-column: 1 / -1; margin-top: 2px; }

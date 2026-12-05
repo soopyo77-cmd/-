@@ -16,6 +16,13 @@
 | `public/static/` | 화면 파일 (HTML, 디자인, 글씨체) |
 | `tests/test_app.py` | 자동 검사 |
 
+## 메뉴 사진 넣는 방법
+
+1. 사진 파일(jpg)을 `public/static/menu/` 폴더에 넣어요. 예: `gel_one.jpg`
+   - 가로:세로 4:3 비율, 가로 800px 정도면 충분해요. (너무 크면 휴대폰에서 느려요)
+2. `config.py`의 `PHOTOS`에 메뉴 id와 파일 이름을 적어요. 예: `"gel_one": "gel_one.jpg",`
+3. 사진이 없는 메뉴는 종류별 그림(아이콘)이 대신 보여요.
+
 ## 버셀에 올리는 방법
 
 1. [vercel.com](https://vercel.com)에서 **Continue with GitHub**로 가입해요.
