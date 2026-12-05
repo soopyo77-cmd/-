@@ -198,7 +198,8 @@ def test_40_minute_booking_frees_the_next_slot(client):
 def test_from_price_shows_tilde(client):
     r = client.post("/api/bookings", json=booking(client.app_module, menu="art69", start=11 * 60))
     assert r.status_code == 201
-    assert "69,000원~" in r.get_json()["sms"]
+    assert "69,000원~" in r.get_json()["booking"]["price"]  # 화면에는 가격이 보여요
+    assert "원~" not in r.get_json()["sms"]                   # 안내 문자에는 금액을 넣지 않아요
 
 
 def test_lash_menus_use_full_names_in_messages(client):
@@ -539,7 +540,6 @@ def test_message_templates_match_kakao_drafts(client):
         "홍길동 고객님, 예약이 확정되었습니다.\n\n"
         f"▶ 일시: {d} 오후 2:00\n"
         "▶ 시술: 젤네일 원컬러 (원장 수아)\n"
-        "▶ 금액: 40,000원\n"
         f"▶ 예약번호: {code}\n"
         "▶ 주소: 경기 화성시 동탄구 동탄순환대로 127-9 우성애비뉴타워 3층 310호\n\n"
         f"예약 내역 확인하기 👉🏻 https://tnl-booking.vercel.app/my/{token}\n"
