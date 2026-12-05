@@ -331,3 +331,18 @@ button.chip { font: inherit; font-weight: 600; cursor: pointer; }
 .counter-qr .col { gap: 6px; min-width: 0; }
 .counter-qr .hint { margin: 0; }
 .counter-qr .btn { align-self: flex-start; }
+
+/* ===== QR 스캔 화면 ===== */
+dialog.scan-dialog { margin: 0; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: none; padding: 0;
+  background: #0f0b12; color: #fff; }
+dialog.scan-dialog[open] { display: flex; flex-direction: column; }
+.scan-top { display: flex; align-items: center; justify-content: space-between; padding: max(10px, env(safe-area-inset-top)) 12px 6px 18px; }
+.scan-top h2 { margin: 0; font-family: var(--round); font-size: 1.1rem; }
+.scan-top .drawer-close { color: #fff; }
+.scan-view { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { position: absolute; width: min(68vw, 280px); aspect-ratio: 1; border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); border: 3px solid rgb(255 255 255 / 0.9); }
+.scan-msg { margin: 0; padding: 14px 18px 6px; text-align: center; font-size: 0.95rem; line-height: 1.5; }
+.scan-photo { margin: 8px 18px max(18px, env(safe-area-inset-bottom)); color: #fff; border-color: rgb(255 255 255 / 0.6); }
+.scan-msg:last-of-type { padding-bottom: max(18px, env(safe-area-inset-bottom)); }

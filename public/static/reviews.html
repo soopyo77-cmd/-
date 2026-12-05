@@ -31,7 +31,8 @@
     </div>
     <p class="hint">실제로 예약하고 다녀가신 손님만 남길 수 있는 리뷰예요.</p>
     <a class="btn ghost" href="/my">✍️ 리뷰 쓰기</a>
-    <p class="hint">시술받으신 뒤 <b>내 예약 확인</b>에서 예약을 찾으면 리뷰를 쓸 수 있어요.</p>
+    <button class="btn" id="scanBtn" type="button">📷 QR코드 스캔</button>
+    <p class="hint">가게에서 보여드린 리뷰 QR을 스캔하면 바로 쓸 수 있어요. 또는 <b>내 예약 확인</b>에서 예약을 찾아 쓸 수 있어요. (방문 후 7일 안)</p>
   </section>
 
   <!-- 리뷰 목록 -->
@@ -45,6 +46,22 @@
   <a class="btn big" href="/book">예약하러 가기</a>
   <p class="footer"><a href="/privacy">개인정보처리방침</a></p>
 </div>
+<!-- QR 스캔 (휴대폰 카메라) -->
+<dialog class="scan-dialog" id="scanDialog" aria-labelledby="scanTitle">
+  <div class="scan-top">
+    <h2 id="scanTitle">리뷰 QR 스캔</h2>
+    <button class="drawer-close" id="scanClose" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="scan-view">
+    <video id="scanVideo" playsinline muted></video>
+    <div class="scan-frame" aria-hidden="true"></div>
+  </div>
+  <p class="scan-msg" id="scanMsg">카메라를 켜는 중…</p>
+  <label class="btn ghost scan-photo" id="scanPhotoBtn" hidden>📸 사진 찍어서 읽기<input type="file" id="scanPhoto" accept="image/*" capture="environment" hidden></label>
+</dialog>
+<canvas id="scanCanvas" hidden></canvas>
+
 <script src="/static/reviews.js"></script>
+<script src="/static/qr-scan.js"></script>
 </body>
 </html>

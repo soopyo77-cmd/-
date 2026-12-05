@@ -1058,7 +1058,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=()",
+    "Permissions-Policy": "camera=(self), geolocation=(), microphone=(self), payment=()",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 }
 
