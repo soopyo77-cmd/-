@@ -49,8 +49,7 @@ def confirm_text(b):
     lines += [f"▶ 주소: {SHOP['address']}", ""]
     if b.get("token"):
         lines.append(my_link_line(b))
-    lines.append(f"변경·취소 문의: {SHOP['phone']}")
-    return "\n".join(lines)
+    return "\n".join(lines).rstrip("\n")
 
 
 def cancel_text(b):
