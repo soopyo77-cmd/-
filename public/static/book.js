@@ -17,3 +17,24 @@ document.getElementById("againBtn").addEventListener("click", () => {
   document.getElementById("doneView").hidden = true;
   document.getElementById("bookView").hidden = false;
 });
+
+// 예약번호 복사 버튼
+document.getElementById("copyCode").addEventListener("click", async () => {
+  const btn = document.getElementById("copyCode");
+  const code = document.getElementById("doneCode").textContent.trim();
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch (e) {
+    // 복사가 막힌 휴대폰에서는 글자를 선택해 둬서, 길게 눌러 복사할 수 있게 해요
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("doneCode"));
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    btn.textContent = "선택됨";
+    setTimeout(() => { btn.textContent = "복사"; }, 1500);
+    return;
+  }
+  btn.textContent = "복사됨 ✓";
+  btn.classList.add("done");
+  setTimeout(() => { btn.textContent = "복사"; btn.classList.remove("done"); }, 1500);
+});
