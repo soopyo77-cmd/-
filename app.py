@@ -231,7 +231,7 @@ def available_starts(conn, date, menu_id, designer, busy=None):
 
 
 # ===== 예약 만들기 (손님 / 전화 공통) =====
-def validate(data):
+def validate(data, source="online"):
     menu = menu_of(data.get("menu"))
     if not menu:
         raise BookingError("시술을 골라 주세요.")
@@ -253,11 +253,15 @@ def validate(data):
     name = str(data.get("name") or "").strip()[:20]
     if not name:
         raise BookingError("이름을 적어 주세요.")
-    if not data.get("agree"):
+    by_owner = source == "phone"  # 사장님이 넣는 전화 예약
+    if not data.get("agree") and not by_owner:
         raise BookingError("개인정보 수집과 문자 수신에 동의해 주세요.")
+    raw_phone = str(data.get("phone") or "").strip()
+    # 전화 예약은 번호 없이도 저장할 수 있어요 (그때는 문자를 보내지 않아요)
+    phone = "" if by_owner and not raw_phone else normalize_phone(raw_phone)
     return {
         "menu": menu["id"], "designer": designer, "date": date, "start": start,
-        "end": start + menu["min"], "name": name, "phone": normalize_phone(data.get("phone")),
+        "end": start + menu["min"], "name": name, "phone": phone,
         "memo": str(data.get("memo") or "").strip()[:200],
     }
 
@@ -266,7 +270,7 @@ def create_booking(data, source):
     if source == "online" and str(data.get("website") or "").strip():
         # 사람 눈에는 안 보이는 칸이에요. 여기에 뭔가 적혀 있으면 자동 프로그램(스팸)이에요
         raise BookingError("예약하지 못했어요. 새로고침 후 다시 시도해 주세요.")
-    b = validate(data)
+    b = validate(data, source)
     now = now_kst()
     if b["date"] == now.date().isoformat() and b["start"] <= now.hour * 60 + now.minute:
         raise BookingError("이미 지난 시간이에요. 다른 시간을 골라 주세요.")
@@ -301,8 +305,9 @@ def create_booking(data, source):
             (b["date"], b["start"], b["end"], designer, b["menu"], b["name"], b["phone"], b["memo"],
              source, now.isoformat(timespec="seconds"), b["code"], b["token"]),
         )
-        text = sms.confirm_text(b)
-        sms.send_sms(conn, b["id"], "confirm", b["phone"], text, now)
+        text = sms.confirm_text(b) if b["phone"] else ""  # 번호가 없으면 문자는 건너뛰어요
+        if text:
+            sms.send_sms(conn, b["id"], "confirm", b["phone"], text, now)
         if source == "online":
             add_event(conn, "booking", who)
             add_event(conn, "booking_phone", pkey)
@@ -692,8 +697,9 @@ def api_cancel(booking_id):
             conn.rollback()
             return jsonify(error="취소할 수 있는 예약이 아니에요."), 400
         conn.execute("UPDATE bookings SET status = 'canceled' WHERE id = ?", (booking_id,))
-        text = sms.cancel_text(b)
-        sms.send_sms(conn, booking_id, "cancel", b["phone"], text, now_kst())
+        text = sms.cancel_text(b) if b["phone"] else ""
+        if text:
+            sms.send_sms(conn, booking_id, "cancel", b["phone"], text, now_kst())
         conn.commit()
         return jsonify(ok=True, sms=text)
     finally:
@@ -708,6 +714,8 @@ def api_remind(booking_id):
         b = load_booking(conn, booking_id)
         if not b or b["status"] != "booked":
             return jsonify(error="알림을 보낼 수 있는 예약이 아니에요."), 400
+        if not b["phone"]:
+            return jsonify(error="휴대폰 번호가 없는 예약이라 문자를 보낼 수 없어요."), 400
         text = sms.remind_text(b)
         sms.send_sms(conn, booking_id, "remind", b["phone"], text, now_kst())
         return jsonify(ok=True, sms=text)

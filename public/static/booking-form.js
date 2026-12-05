@@ -184,7 +184,7 @@ const BookingForm = (() => {
       const dd = document.createElement("dd"); dd.textContent = v;
       dl.append(dt, dd);
     }
-    $("bookBtn").disabled = !(m && chosen && $("custName").value.trim() && phoneOk($("custPhone").value) && $("agree").checked);
+    $("bookBtn").disabled = !(m && chosen && $("custName").value.trim() && (phoneOk($("custPhone").value) || (opts.phoneOptional && !$("custPhone").value.trim())) && $("agree").checked);
   }
 
   async function submit() {
@@ -218,7 +218,7 @@ const BookingForm = (() => {
     pick.menu = pick.designer = pick.date = null; pick.start = null;
     times = [];
     for (const id of ["custName", "custPhone", "custMemo"]) $(id).value = "";
-    $("agree").checked = false;
+    $("agree").checked = !!opts.agreeChecked;  // 사장님 화면은 처음부터 체크
     $("bookStatus").hidden = true;
     render();
   }
