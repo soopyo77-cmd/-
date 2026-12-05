@@ -210,6 +210,7 @@ def shop_public_info():
         "instagram_url": f"https://www.instagram.com/{quote(handle)}/" if handle else "https://www.instagram.com/",
         "instagram_handle": handle,
         "map_url": map_url,
+        "map_url_mobile": SHOP.get("map_url_mobile") or map_url,
     }
 
 

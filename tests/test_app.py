@@ -253,6 +253,7 @@ def test_real_shop_links(client):
     shop = client.get("/api/config").get_json()["shop"]
     assert shop["instagram_url"] == "https://www.instagram.com/tanry_dongtan_lake/"
     assert shop["map_url"].startswith("https://map.naver.com/p/entry/place/1217475958")
+    assert shop["map_url_mobile"] == "https://m.place.naver.com/place/1217475958/home"
 
 
 def test_real_address_and_phone_in_messages(client):

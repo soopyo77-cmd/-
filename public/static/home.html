@@ -63,7 +63,10 @@ fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   $("phone").replaceChildren(tel);
   $("hours").textContent = (s.closed_weekday === null ? "매일 " : "") + s.hours;
   if (s.event) { $("eventText").textContent = s.event; $("eventBox").hidden = false; }
-  if (s.map_url && s.map_url.startsWith("https://")) $("mapBtn").href = s.map_url;
+  // 휴대폰이면 네이버 플레이스 모바일 페이지, 컴퓨터면 네이버 지도로 열어요
+  const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const mapUrl = isPhone ? s.map_url_mobile : s.map_url;
+  if (mapUrl && mapUrl.startsWith("https://")) $("mapBtn").href = mapUrl;
   if (s.instagram_url && s.instagram_url.startsWith("https://")) $("instaBtn").href = s.instagram_url;
 }).catch(() => {});
 
