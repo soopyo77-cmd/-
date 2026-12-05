@@ -45,6 +45,7 @@
 
 ## AI 자동 채우기 켜기 (선택)
 
+0. 지금은 버튼이 숨겨져 있어요. `public/static/owner.js`의 `SHOW_AI_BUTTON`을 `true`로 바꿔요.
 1. [platform.claude.com](https://platform.claude.com)에 가입하고 **크레딧**을 조금(예: 5달러) 충전해요.
 2. **API Keys**에서 열쇠를 하나 만들어요. (열쇠는 다른 사람에게 보여주지 않아요)
 3. 버셀 **Settings → Environment Variables**에 `ANTHROPIC_API_KEY` 이름으로 넣고 **Redeploy**해요.

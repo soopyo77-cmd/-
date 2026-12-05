@@ -116,9 +116,13 @@ $("openForm").addEventListener("click", openForm);
 // ===== AI로 자동 채우기 (통화 내용 → 예약 칸) =====
 let aiStartTaken = null;  // AI가 고른 시간이 이미 찼으면 여기에 남아요
 
+const SHOW_AI_BUTTON = false;  // AI 자동 채우기 버튼 보이기 (나중에 쓸 때 true로 바꾸고, 버셀에 ANTHROPIC_API_KEY 넣기)
+
 async function refreshAi() {
+  if (!SHOW_AI_BUTTON) return;
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({}));
   const btn = $("autoBtn");
+  btn.hidden = false;
   btn.disabled = !me.ai;
   btn.textContent = "✨ AI 자동 채우기";
   btn.title = me.ai ? "통화 내용을 읽고 예약 칸을 채워요" : "버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요";
