@@ -33,20 +33,6 @@ MENU = [
 ]
 
 
-# 메뉴 사진: public/static/menu/ 폴더에 사진을 넣고 "photo": "파일이름.jpg"를 적으면 그 사진이 보여요.
-# 사진이 없으면 종류별 그림(아이콘)이 대신 보여요.
-PHOTOS = {
-    # 예: "gel_one": "gel_one.jpg",
-}
-CATEGORY_ICON = {
-    "손 젤": "nail", "발 젤": "pedi", "케어": "care",
-    "속눈썹 연장 (PP래쉬)": "lash", "속눈썹 연장 (퍼스널 맞춤)": "lash", "왁싱": "wax",
-}
-for _m in MENU:
-    _m["photo"] = PHOTOS.get(_m["id"])
-    _m["icon"] = CATEGORY_ICON.get(_m["cat"], "nail")
-
-
 def price_text(menu):
     """가격을 '40,000원' 또는 '69,000원~' 모양의 글자로 만들어요."""
     return f"{menu['price']:,}원" + ("~" if menu.get("price_from") else "")
