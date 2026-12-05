@@ -81,7 +81,11 @@ const BookingForm = (() => {
       insta.href = m.instagram || config.shop.instagram_url || "https://www.instagram.com/";
       insta.target = "_blank";
       insta.rel = "noopener";
-      insta.textContent = "📷 사진 보기";
+      const logo = document.createElement("img");
+      logo.className = "ig-logo";
+      logo.src = "/static/instagram.svg";
+      logo.alt = "";
+      insta.append(logo, document.createTextNode("사진 보기"));
       insta.setAttribute("aria-label", `${m.name} 사진 인스타그램에서 보기`);
       cell.append(insta);
       mg.append(cell);
