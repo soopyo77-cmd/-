@@ -665,3 +665,12 @@ def test_ai_schema_and_prompt_use_real_menu(client):
     assert s["properties"]["date"]["enum"] == ["2026-12-06", ""]
     assert "10:00" in s["properties"]["time"]["enum"] and "20:00" not in s["properties"]["time"]["enum"]
     assert "젤네일 원컬러" in ai.system_prompt() and "designer" not in s["properties"]
+
+
+def test_menu_photo_links(client):
+    menu = {m["id"]: m["instagram"] for m in client.get("/api/config").get_json()["menu"]}
+    assert menu["gel_one"] == "https://www.instagram.com/p/DgZzSiYPK96/"
+    assert menu["art49"] == menu["art59"] == menu["art69"] == "https://www.instagram.com/p/DgNJD8IIMQH/?img_index=1"
+    assert menu["lash_personal"] == "https://www.instagram.com/p/DgGpFkthEHP/"
+    for no_photo in ("pedi", "handcare", "footcare", "foot", "wax_face"):
+        assert menu[no_photo] == ""

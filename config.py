@@ -44,9 +44,18 @@ MENU = [
 
 # 메뉴별 인스타그램 사진 주소: 메뉴 id와 그 시술 사진이 있는 인스타 주소(게시물·하이라이트·해시태그)를 적어요.
 # 적지 않은 메뉴는 가게 인스타그램 첫 화면으로 연결돼요.
+# 메뉴별 '사진 보기' 링크. 여기 없는 메뉴는 '사진 보기'가 안 보여요.
+ART_PHOTOS = "https://www.instagram.com/p/DgNJD8IIMQH/?img_index=1"
 MENU_INSTAGRAM = {
-    # 예: "gel_one": "https://www.instagram.com/p/게시물주소/",
-    # 예: "lash_pp_ext": "https://www.instagram.com/stories/highlights/하이라이트번호/",
+    "gel_one":       "https://www.instagram.com/p/DgZzSiYPK96/",
+    "gel_grad":      "https://www.instagram.com/p/Deit_16v7AW/",
+    "gel_french":    "https://www.instagram.com/p/Dc-PxDrz_cM/",
+    "art49":         ART_PHOTOS,
+    "art59":         ART_PHOTOS,
+    "art69":         ART_PHOTOS,
+    "lash_pp_ext":   "https://www.instagram.com/p/DgRpSrevlnh/",
+    "lash_pp_vital": "https://www.instagram.com/p/DgRhx9OvCvt/",
+    "lash_personal": "https://www.instagram.com/p/DgGpFkthEHP/",
 }
 for _m in MENU:
     _url = MENU_INSTAGRAM.get(_m["id"], "")

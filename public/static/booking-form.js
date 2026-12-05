@@ -105,18 +105,20 @@ const BookingForm = (() => {
       const cell = document.createElement("div");
       cell.className = "opt-cell";
       cell.append(optButton(m.short || m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
-      const insta = document.createElement("a");
-      insta.className = "insta-link";
-      insta.href = m.instagram || config.shop.instagram_url || "https://www.instagram.com/";
-      insta.target = "_blank";
-      insta.rel = "noopener";
-      const logo = document.createElement("img");
-      logo.className = "ig-logo";
-      logo.src = "/static/instagram.svg";
-      logo.alt = "";
-      insta.append(logo, document.createTextNode("사진 보기"));
-      insta.setAttribute("aria-label", `${m.name} 사진 인스타그램에서 보기`);
-      cell.append(insta);
+      if (m.instagram) {  // 사진 링크가 있는 메뉴만 '사진 보기'를 보여줘요
+        const insta = document.createElement("a");
+        insta.className = "insta-link";
+        insta.href = m.instagram;
+        insta.target = "_blank";
+        insta.rel = "noopener";
+        const logo = document.createElement("img");
+        logo.className = "ig-logo";
+        logo.src = "/static/instagram.svg";
+        logo.alt = "";
+        insta.append(logo, document.createTextNode("사진 보기"));
+        insta.setAttribute("aria-label", `${m.name} 사진 인스타그램에서 보기`);
+        cell.append(insta);
+      }
       mg.append(cell);
     }
     const note = document.createElement("p");
