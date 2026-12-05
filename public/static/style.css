@@ -196,3 +196,26 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 .new-item b { color: var(--accent); font-family: var(--round); font-weight: 800; }
 @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .new-item { animation: none; } }
+
+/* 사장님 달력 (한 달 전체) */
+.cal { display: flex; flex-direction: column; gap: 6px; }
+.cal-head { display: flex; align-items: center; gap: 6px; }
+.cal-head b { flex: 1 1 auto; text-align: center; font-family: var(--round); font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.cal-head .btn.small { min-width: 40px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-week span { text-align: center; font-size: 0.78rem; color: var(--muted); padding: 2px 0; }
+.cal-week .sun, .cal-cell.sun b { color: #d04a4a; }
+.cal-week .sat, .cal-cell.sat b { color: #3d6fd1; }
+.cal-cell { min-height: 54px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--fg); font: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 6px 2px; cursor: pointer; }
+.cal-cell.empty { border: 0; background: transparent; cursor: default; }
+.cal-cell b { font-family: var(--round); font-weight: 800; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+.cal-cell.past { opacity: 0.55; }
+.cal-cell.today { border: 2px solid var(--accent); }
+.cal-cell.closed { background: var(--bg); }
+.cal-cell[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); opacity: 1; }
+.cal-cell[aria-pressed="true"] b, .cal-cell[aria-pressed="true"] .cal-count { color: var(--paper); }
+.cal-count { font-size: 0.72rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-off { font-size: 0.7rem; color: var(--muted); }
+.cal-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 380px) { .cal-cell { min-height: 48px; } .cal-count { font-size: 0.66rem; } }

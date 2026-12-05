@@ -92,7 +92,16 @@
         <h2 id="ledgerTitle"></h2>
         <button class="btn small ghost" id="logoutBtn" type="button">로그아웃</button>
       </div>
-      <div class="days" id="ownerDayRow"></div>
+      <div class="cal" id="cal">
+        <div class="cal-head">
+          <button class="btn small ghost" id="calPrev" type="button" aria-label="이전 달">◀</button>
+          <b id="calTitle"></b>
+          <button class="btn small ghost" id="calNext" type="button" aria-label="다음 달">▶</button>
+          <button class="btn small ghost" id="calToday" type="button">오늘</button>
+        </div>
+        <div class="cal-grid cal-week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+        <div class="cal-grid" id="calGrid" role="grid"></div>
+      </div>
       <div class="stats" id="stats"></div>
       <div class="status" id="ownerStatus" hidden></div>
       <div id="ledger" class="col"></div>

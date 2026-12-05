@@ -513,3 +513,15 @@ def test_login_expires_after_12_hours_unless_remembered(client, monkeypatch):
     assert client.get("/api/owner/me").get_json()["owner"] is True
     monkeypatch.setattr(am.time, "time", lambda: real_time() + 31 * 24 * 3600)
     assert client.get("/api/owner/me").get_json()["owner"] is False
+
+
+def test_owner_month_counts(client):
+    am = client.app_module
+    assert client.get("/api/owner/month").status_code == 401
+    login(client)
+    d = open_day(am)
+    client.post("/api/bookings", json=booking(am, start=11 * 60))
+    client.post("/api/bookings", json=booking(am, designer="harin", phone="010-2222-3333", start=11 * 60))
+    data = client.get(f"/api/owner/month?month={d[:7]}").get_json()
+    assert data["counts"][d] == 2 and data["today"] == am.now_kst().date().isoformat()
+    assert client.get("/api/owner/month?month=bad").status_code == 400

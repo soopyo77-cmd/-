@@ -595,6 +595,24 @@ def api_owner_bookings():
         conn.close()
 
 
+@app.get("/api/owner/month")
+@owner_required
+def api_owner_month():
+    """달력용: 그 달의 날짜별 예약 수 (취소된 예약은 빼요)."""
+    month = str(request.args.get("month") or now_kst().strftime("%Y-%m"))
+    if not re.match(r"^\d{4}-\d{2}$", month):
+        return jsonify(error="달 형식이 잘못됐어요."), 400
+    conn = database.connect()
+    try:
+        rows = conn.fetchall(
+            "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? AND date <= ? GROUP BY date",
+            (month + "-01", month + "-31"))
+    finally:
+        conn.close()
+    return jsonify(month=month, today=now_kst().date().isoformat(),
+                   closed_weekday=SHOP["closed_weekday"], counts={r["date"]: int(r["n"]) for r in rows})
+
+
 @app.get("/api/owner/new")
 @owner_required
 def api_owner_new():

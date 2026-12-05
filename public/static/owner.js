@@ -112,15 +112,73 @@ $("openForm").addEventListener("click", openForm);
 $("closeForm").addEventListener("click", closeForm);
 
 // ===== 예약 장부 =====
+// ===== 달력 (한 달 전체) =====
+let calMonth = null;      // "2026-12"
+let monthCounts = {};     // 날짜 → 예약 수
+let monthInfo = { today: "", closed_weekday: null };
+
+function ym(dateStr) { return dateStr.slice(0, 7); }
+function shiftMonth(m, delta) {
+  const [y, mo] = m.split("-").map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+async function loadMonth() {
+  if (!calMonth) return;
+  try {
+    const data = await api("/api/owner/month?month=" + calMonth);
+    if (data.month !== calMonth) return;
+    monthCounts = data.counts || {};
+    monthInfo = { today: data.today, closed_weekday: data.closed_weekday };
+    renderCalendar();
+  } catch (e) { /* 장부 쪽 오류 안내로 충분해요 */ }
+}
+
+function renderCalendar() {
+  if (!calMonth) calMonth = ym(ownerDate || monthInfo.today || new Date().toISOString());
+  const [y, m] = calMonth.split("-").map(Number);
+  $("calTitle").textContent = `${y}년 ${m}월`;
+  const grid = $("calGrid"); grid.replaceChildren();
+  const first = new Date(y, m - 1, 1);
+  const days = new Date(y, m, 0).getDate();
+  for (let i = 0; i < first.getDay(); i++) { const e = document.createElement("span"); e.className = "cal-cell empty"; grid.append(e); }
+  for (let d = 1; d <= days; d++) {
+    const date = `${calMonth}-${String(d).padStart(2, "0")}`;
+    const dow = new Date(y, m - 1, d).getDay();             // 0=일 … 6=토
+    const pyDow = (dow + 6) % 7;                            // 서버 기준 (월=0 … 일=6)
+    const closed = monthInfo.closed_weekday !== null && monthInfo.closed_weekday === pyDow;
+    const n = monthCounts[date] || 0;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cal-cell" + (dow === 0 ? " sun" : dow === 6 ? " sat" : "") + (date === monthInfo.today ? " today" : "")
+      + (date < monthInfo.today ? " past" : "") + (closed ? " closed" : "");
+    b.setAttribute("aria-pressed", String(date === ownerDate));
+    b.setAttribute("aria-label", `${m}월 ${d}일 예약 ${n}건` + (closed ? " 휴무" : ""));
+    const num = document.createElement("b"); num.textContent = d;
+    b.append(num);
+    if (n) { const c = document.createElement("span"); c.className = "cal-count"; c.textContent = n + "건"; b.append(c); }
+    else if (closed) { const c = document.createElement("span"); c.className = "cal-off"; c.textContent = "휴무"; b.append(c); }
+    b.addEventListener("click", () => { ownerDate = date; loadLedger(); });
+    grid.append(b);
+  }
+}
+
+$("calPrev").addEventListener("click", () => { calMonth = shiftMonth(calMonth, -1); renderCalendar(); loadMonth(); });
+$("calNext").addEventListener("click", () => { calMonth = shiftMonth(calMonth, 1); renderCalendar(); loadMonth(); });
+$("calToday").addEventListener("click", () => { ownerDate = monthInfo.today || null; calMonth = ownerDate ? ym(ownerDate) : null; loadLedger(); });
+
 async function loadLedger() {
   const cfg = BookingForm.getConfig();
   if (!ownerDate && cfg) ownerDate = cfg.days[0].date;
   try {
     const data = await api("/api/owner/bookings?date=" + encodeURIComponent(ownerDate || ""));
     ownerDate = data.date;
+    if (!calMonth || ym(ownerDate) !== calMonth) calMonth = ym(ownerDate);
     bookings = data.bookings;
     counts = data.counts || {};
     renderLedger();
+    loadMonth();
     renderSms();
   } catch (e) { if (!$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
 }
@@ -130,19 +188,11 @@ function tag(text, cls) { const s = document.createElement("span"); s.className 
 function renderLedger() {
   const cfg = BookingForm.getConfig();
   const day = cfg.days.find(d => d.date === ownerDate);
-  $("ledgerTitle").textContent = (day ? day.label : ownerDate) + " 예약";
+  const [yy, mm, dd] = ownerDate.split("-").map(Number);
+  const W = ["일", "월", "화", "수", "목", "금", "토"][new Date(yy, mm - 1, dd).getDay()];
+  $("ledgerTitle").textContent = (day ? day.label : `${mm}월 ${dd}일(${W})`) + " 예약";
 
-  const row = $("ownerDayRow"); row.innerHTML = "";
-  for (const d of cfg.days) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "day"; b.style.width = "64px";
-    b.setAttribute("aria-pressed", String(ownerDate === d.date));
-    const w = document.createElement("small"); w.textContent = d.closed ? "휴무" : `${d.weekday} · ${counts[d.date] || 0}건`;
-    const n = document.createElement("b"); n.textContent = d.day;
-    b.append(w, n);
-    b.addEventListener("click", () => { ownerDate = d.date; loadLedger(); });
-    row.append(b);
-  }
+  renderCalendar();
 
   const live = bookings.filter(b => b.status === "booked");
   const menuPrice = id => (cfg.menu.find(m => m.id === id) || { price: 0 }).price;
