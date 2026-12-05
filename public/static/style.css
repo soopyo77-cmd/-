@@ -251,10 +251,10 @@ body > .wrap { position: relative; }
 .landing-page { min-height: 100vh; min-height: 100dvh; display: flex; }
 .landing { margin: auto; width: 100%; max-width: 420px; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; gap: 56px; }
 .logo-block { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
-.logo { margin: 0; font-family: "Cormorant Garamond", "Times New Roman", serif; font-style: italic; font-weight: 300;
-  font-size: clamp(5rem, 27vw, 7.5rem); line-height: 0.95; letter-spacing: 0.01em; color: var(--accent); }
+.logo { margin: 0 -0.32em 0 0; font-family: "Cormorant Garamond", "Times New Roman", serif; font-weight: 500;
+  font-size: clamp(3rem, 16vw, 4.75rem); line-height: 1; letter-spacing: 0.32em; color: var(--accent); }
 .logo-line { width: 44px; height: 1px; background: var(--accent); opacity: 0.6; }
-.logo-sub { margin: 0; font-size: 0.82rem; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); }
+.logo-sub { margin: 0; font-size: clamp(0.66rem, 3.2vw, 0.82rem); font-weight: 500; letter-spacing: 0.28em; white-space: nowrap; text-transform: uppercase; color: var(--muted); }
 .branches { width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .branch { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--paper);
   border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 14px 20px; }
