@@ -17,7 +17,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 
 import database
 import sms
-from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of
+from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of, price_text
 
 KST = ZoneInfo(TIMEZONE)
 
@@ -179,7 +179,7 @@ def booking_summary(b):
     return {
         "date_label": sms.date_label(b["date"]),
         "time_label": f"{sms.time_label(b['start'])}–{sms.time_label(b['end'])}",
-        "menu_name": menu["name"], "price": sms.won(menu["price"]),
+        "menu_name": menu["name"], "price": price_text(menu),
         "designer_name": designer_of(b["designer"])["name"], "phone": b["phone"],
     }
 

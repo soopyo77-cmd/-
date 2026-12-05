@@ -9,6 +9,12 @@ const BookingForm = (() => {
   let timesRequest = 0;
 
   const won = n => n.toLocaleString("ko-KR") + "원";
+  const priceText = m => won(m.price) + (m.price_from ? "~" : "");
+  // 90 → "1시간 30분", 40 → "40분"
+  const durationText = min => {
+    const h = Math.floor(min / 60), m = min % 60;
+    return [h ? `${h}시간` : "", m ? `${m}분` : ""].filter(Boolean).join(" ");
+  };
   const menuOf = id => config.menu.find(m => m.id === id);
   const designerName = id => id === "any" ? "상관없음" : (config.designers.find(d => d.id === id) || {}).name;
   const dayOf = date => config.days.find(d => d.date === date);
@@ -65,7 +71,7 @@ const BookingForm = (() => {
         mg.append(h);
         lastCat = m.cat;
       }
-      const sub = `${m.min}분 · ${won(m.price)}` + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "");
+      const sub = `${durationText(m.min)} · ${priceText(m)}` + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "");
       mg.append(optButton(m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
     }
     const note = document.createElement("p");
@@ -113,7 +119,7 @@ const BookingForm = (() => {
       }
       const any = times.some(t => t.available);
       $("timeHint").textContent = any
-        ? `줄이 그어진 시간은 이미 예약이 있거나, ${menuOf(pick.menu).min}분 시술이 영업시간 안에 끝나지 않는 시간이에요.`
+        ? `줄이 그어진 시간은 이미 예약이 있거나, ${durationText(menuOf(pick.menu).min)} 시술이 영업시간 안에 끝나지 않는 시간이에요.`
         : "이 날은 예약 가능한 시간이 없어요. 다른 날짜를 골라 주세요.";
     }
     const chosen = times.find(t => t.start === pick.start);
@@ -126,8 +132,8 @@ const BookingForm = (() => {
     const m = pick.menu && menuOf(pick.menu);
     const chosen = times.find(t => t.start === pick.start);
     const rows = [
-      ["시술", m ? `${m.name} (${m.min}분)` : "-"],
-      ["가격", m ? won(m.price) + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "") : "-"],
+      ["시술", m ? `${m.name} (${durationText(m.min)})` : "-"],
+      ["가격", m ? priceText(m) + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "") : "-"],
       ["선생님", pick.designer ? designerName(pick.designer) + (pick.designer === "any" ? " (자동 배정)" : "") : "-"],
       ["일시", pick.date && chosen ? `${dayOf(pick.date).label} ${chosen.label}` : "-"],
     ];

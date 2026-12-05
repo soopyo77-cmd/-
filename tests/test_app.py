@@ -89,11 +89,14 @@ def test_bad_date_and_bad_phone_are_rejected(client):
 
 
 def test_must_finish_before_closing(client):
-    # 오후 7시에 90분짜리 아트 → 8시 30분에 끝나서 안 돼요 (마감 8시)
-    r = client.post("/api/bookings", json=booking(client.app_module, menu="art59", start=19 * 60))
+    # 오후 6시 30분에 2시간짜리 이달의 아트 6.9 → 8시 30분에 끝나서 안 돼요 (마감 8시)
+    r = client.post("/api/bookings", json=booking(client.app_module, menu="art69", start=18 * 60 + 30))
     assert r.status_code == 400
-    # 오후 7시 30분에 30분짜리 손케어 → 8시에 끝나서 돼요
-    r = client.post("/api/bookings", json=booking(client.app_module, menu="handcare", start=19 * 60 + 30))
+    # 오후 6시에 2시간짜리 → 딱 8시에 끝나서 돼요
+    r = client.post("/api/bookings", json=booking(client.app_module, menu="art69", start=18 * 60))
+    assert r.status_code == 201
+    # 오후 7시 30분에 20분짜리 손케어 → 7시 50분에 끝나서 돼요
+    r = client.post("/api/bookings", json=booking(client.app_module, menu="handcare", designer="harin", start=19 * 60 + 30))
     assert r.status_code == 201
 
 
@@ -181,3 +184,18 @@ def test_two_bookings_at_once_only_one_wins(client):
     for t in threads:
         t.join()
     assert sorted(results) == [201, 400, 400, 400, 400]
+
+
+def test_40_minute_booking_frees_the_next_slot(client):
+    """젤네일(40분)을 2시에 예약하면 2시 30분은 막히고, 3시는 비어 있어요."""
+    am = client.app_module
+    client.post("/api/bookings", json=booking(am, menu="gel_one", start=14 * 60))
+    times = client.get(f"/api/availability?date={open_day(am)}&menu=gel_one&designer=suah").get_json()["times"]
+    free = {t["start"]: t["available"] for t in times}
+    assert free[14 * 60] is False and free[14 * 60 + 30] is False and free[15 * 60] is True
+
+
+def test_from_price_shows_tilde(client):
+    r = client.post("/api/bookings", json=booking(client.app_module, menu="art69", start=11 * 60))
+    assert r.status_code == 201
+    assert "69,000원~" in r.get_json()["sms"]

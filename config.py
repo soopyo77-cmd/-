@@ -11,23 +11,30 @@ SHOP = {
     "booking_days": 14,      # 오늘부터 며칠 뒤까지 예약 받을지
 }
 
-# 가격(price)은 비회원가, member_price는 정액권 차감가예요.
-# ✅ = 가게 가격표 기준 / ✏️ = 가격표에 없어서 예시로 넣은 값 (확인 필요)
-# 소요 시간(min)은 모두 예시예요.
+# 가격(price)은 비회원가, member_price는 정액권 차감가, min은 시술 시간(분)이에요.
+# price_from=True 이면 "69,000원~"처럼 '부터' 가격으로 보여줘요.
+# ✏️ = 가게에서 아직 알려주지 않아 예시로 넣은 값 (확인 필요)
 MENU = [
-    {"id": "gel_one",    "cat": "손 젤",   "name": "젤네일 원컬러",               "min": 60, "price": 40000},  # ✅
-    {"id": "gel_grad",   "cat": "손 젤",   "name": "젤네일 그라데이션",           "min": 60, "price": 40000},  # ✅ 원컬러와 같은 가격
-    {"id": "gel_french", "cat": "손 젤",   "name": "젤네일 프렌치",               "min": 60, "price": 40000},  # ✅ 원컬러와 같은 가격
-    {"id": "art49",      "cat": "손 젤",   "name": "이달의 아트 4.9",             "min": 90, "price": 49000},  # ✅ 이름 기준
-    {"id": "art59",      "cat": "손 젤",   "name": "이달의 아트 5.9",             "min": 90, "price": 59000},  # ✅ 이름 기준
-    {"id": "pedi",       "cat": "발 젤",   "name": "젤패디 원컬러",               "min": 60, "price": 50000},  # ✅
-    {"id": "handcare",   "cat": "케어",    "name": "손케어",                      "min": 30, "price": 20000},  # ✏️
-    {"id": "footcare",   "cat": "케어",    "name": "풋케어 (발각질+패디케어)",    "min": 60, "price": 50000},  # ✅
-    {"id": "foot",       "cat": "케어",    "name": "발케어",                      "min": 30, "price": 50000},  # ✅ 풋케어와 같은 가격
-    {"id": "lash_perm",  "cat": "속눈썹",  "name": "속눈썹펌",                    "min": 60, "price": 50000, "member_price": 40000},  # ✅
-    {"id": "lash_ext",   "cat": "속눈썹",  "name": "속눈썹 연장 (PP래쉬)",        "min": 90, "price": 70000, "member_price": 60000},  # ✅
-    {"id": "wax_face",   "cat": "왁싱",    "name": "페이스 왁싱",                 "min": 30, "price": 30000},  # ✏️
+    {"id": "gel_one",    "cat": "손 젤",   "name": "젤네일 원컬러",             "min": 40,  "price": 40000},
+    {"id": "gel_grad",   "cat": "손 젤",   "name": "젤네일 그라데이션",         "min": 40,  "price": 40000},
+    {"id": "gel_french", "cat": "손 젤",   "name": "젤네일 프렌치",             "min": 40,  "price": 40000},
+    {"id": "art49",      "cat": "손 젤",   "name": "이달의 아트 4.9",           "min": 60,  "price": 49000},
+    {"id": "art59",      "cat": "손 젤",   "name": "이달의 아트 5.9",           "min": 60,  "price": 59000},
+    {"id": "art69",      "cat": "손 젤",   "name": "이달의 아트 6.9 이상",      "min": 120, "price": 69000, "price_from": True},
+    {"id": "pedi",       "cat": "발 젤",   "name": "젤패디 원컬러",             "min": 40,  "price": 50000},
+    {"id": "handcare",   "cat": "케어",    "name": "손케어",                    "min": 20,  "price": 20000},  # ✏️ 가격
+    {"id": "footcare",   "cat": "케어",    "name": "풋케어 (발각질+패디케어)",  "min": 40,  "price": 50000},
+    {"id": "foot",       "cat": "케어",    "name": "발케어",                    "min": 30,  "price": 50000},  # ✏️ 시간
+    {"id": "lash_ext",   "cat": "속눈썹",  "name": "속눈썹 연장",               "min": 90,  "price": 70000, "member_price": 60000},
+    {"id": "lash_perm",  "cat": "속눈썹",  "name": "속눈썹펌 (PP래쉬)",         "min": 40,  "price": 50000, "member_price": 40000},
+    {"id": "wax_face",   "cat": "왁싱",    "name": "페이스 왁싱",               "min": 30,  "price": 30000},  # ✏️ 가격
 ]
+
+
+def price_text(menu):
+    """가격을 '40,000원' 또는 '69,000원~' 모양의 글자로 만들어요."""
+    return f"{menu['price']:,}원" + ("~" if menu.get("price_from") else "")
+
 
 DESIGNERS = [
     {"id": "suah", "name": "원장 수아"},

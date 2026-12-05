@@ -6,7 +6,7 @@
 
 from datetime import datetime
 
-from config import SHOP, designer_of, menu_of
+from config import SHOP, designer_of, menu_of, price_text
 
 WEEK = ["월", "화", "수", "목", "금", "토", "일"]  # 파이썬 weekday() 순서
 
@@ -32,7 +32,7 @@ def confirm_text(b):
         f"[{SHOP['name']}] {b['name']} 고객님, 예약이 확정되었어요.\n\n"
         f"📅 {date_label(b['date'])} {time_label(b['start'])}\n"
         f"💅 {menu['name']} ({designer_of(b['designer'])['name']})\n"
-        f"💳 {won(menu['price'])}\n"
+        f"💳 {price_text(menu)}\n"
         f"📍 {SHOP['address']}\n\n"
         f"변경·취소는 {SHOP['phone']}로 연락 주세요."
     )
