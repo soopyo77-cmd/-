@@ -45,7 +45,9 @@ function myReview(b) {
       showStatus(status, "err", e instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : e.message);
     }
   });
-  box.append(del, status);
+  const all = document.createElement("a"); all.className = "btn small ghost"; all.href = "/reviews"; all.textContent = "모든 손님 리뷰 보기";
+  const btns = document.createElement("div"); btns.className = "row-btns"; btns.append(all, del);
+  box.append(btns, status);
   return box;
 }
 
@@ -65,12 +67,10 @@ function render(bookings) {
     }
     card.append(st, when, dl);
     if (myToken && b.review) {
-      if (b.justReviewed) card.append(ReviewForm.thanks());
       card.append(myReview(b));
     } else if (myToken && b.can_review) {
-      card.append(ReviewForm.build({ cred: { token: myToken }, maskedName: b.name, onDone(review) {
-        b.review = review; b.can_review = false; b.justReviewed = true; render(shown);
-      } }));
+      // 다 쓰면 모든 손님 리뷰가 보이는 화면으로 가요 (방금 쓴 리뷰가 맨 위에 표시돼요)
+      card.append(ReviewForm.build({ cred: { token: myToken }, maskedName: b.name, onDone: ReviewForm.goToList }));
     } else if (myToken && b.review_note && (b.status === "done" || wantReview)) {
       // 7일이 지났거나, 시술 전에 리뷰 QR을 찍은 경우
       const note = document.createElement("p"); note.className = "hint rv-note"; note.textContent = b.review_note;

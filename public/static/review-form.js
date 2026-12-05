@@ -51,13 +51,10 @@ window.ReviewForm = (() => {
     return form;
   }
 
-  // 리뷰 등록 뒤 감사 인사
-  function thanks() {
-    const ok = document.createElement("div"); ok.className = "status ok";
-    const link = document.createElement("a"); link.href = "/reviews"; link.textContent = "리뷰 보기";
-    ok.append("리뷰를 남겨 주셔서 감사해요! ", link);
-    return ok;
+  // 리뷰 등록 뒤: 모든 손님 리뷰 화면으로 (방금 쓴 리뷰를 표시해요)
+  function goToList(review) {
+    location.href = "/reviews?new=" + encodeURIComponent(review && review.id ? review.id : "");
   }
 
-  return { build, stars, thanks };
+  return { build, stars, goToList };
 })();

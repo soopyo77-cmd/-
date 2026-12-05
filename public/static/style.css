@@ -346,3 +346,6 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .scan-msg { margin: 0; padding: 14px 18px 6px; text-align: center; font-size: 0.95rem; line-height: 1.5; }
 .scan-photo { margin: 8px 18px max(18px, env(safe-area-inset-bottom)); color: #fff; border-color: rgb(255 255 255 / 0.6); }
 .scan-msg:last-of-type { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.rv-card.rv-new { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px 14px; border-bottom-color: transparent; }
+.rv-mine .row-btns .btn { flex: 0 1 auto; }
+.rv-new .tag { background: var(--paper); }

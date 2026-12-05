@@ -1,11 +1,12 @@
 // reviews.html 화면의 동작: 손님 리뷰를 20개씩 불러와 보여줘요
 const $ = id => document.getElementById(id);
 let offset = 0;
+const newId = Number(new URLSearchParams(location.search).get("new")) || null;  // 방금 쓴 리뷰
 
 function stars(n) { const k = Math.round(n); return "★★★★★".slice(0, k) + "☆☆☆☆☆".slice(0, 5 - k); }
 
 function reviewCard(r) {
-  const el = document.createElement("article"); el.className = "rv-card";
+  const el = document.createElement("article"); el.className = "rv-card" + (r.id === newId ? " rv-new" : "");
   const top = document.createElement("div"); top.className = "rv-top";
   const st = document.createElement("span"); st.className = "stars"; st.textContent = stars(r.rating);
   st.setAttribute("role", "img"); st.setAttribute("aria-label", `별점 ${r.rating}점`);
@@ -13,6 +14,7 @@ function reviewCard(r) {
   top.append(st, who);
   const meta = document.createElement("div"); meta.className = "rv-meta"; meta.textContent = `${r.menu_name} · ${r.visit_label}`;
   const text = document.createElement("p"); text.className = "rv-text"; text.textContent = r.text;
+  if (r.id === newId) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방금 남긴 리뷰"; top.append(t); }
   el.append(top, meta, text);
   return el;
 }
@@ -24,6 +26,10 @@ async function load() {
     const r = await fetch("/api/reviews?offset=" + offset, { cache: "no-store" });
     const data = await r.json().catch(() => null);
     if (!r.ok || !data) throw new Error((data && data.error) || "리뷰를 불러오지 못했어요.");
+    if (offset === 0 && newId) {
+      $("thanks").hidden = false;
+      history.replaceState(null, "", "/reviews");  // 새로고침해도 다시 안 뜨게
+    }
     if (offset === 0) {
       $("avgNum").textContent = data.average === null ? "–" : data.average.toFixed(1);
       $("avgStars").textContent = stars(data.average || 0);
