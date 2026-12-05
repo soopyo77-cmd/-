@@ -1,4 +1,4 @@
-// 예약 양식 — 손님 화면과 사장님의 전화 예약 입력이 같이 써요.
+// 예약 양식 — 손님 화면과 관리자의 전화 예약 입력이 같이 써요.
 // 화면에 필요한 요소들은 id로 찾아요 (menuGrid, dayRow, timeGrid, custName …)
 const BookingForm = (() => {
   const $ = id => document.getElementById(id);
@@ -224,12 +224,12 @@ const BookingForm = (() => {
     pick.menu = pick.date = null; pick.designer = "any"; pick.start = null; wantStart = null;
     times = [];
     for (const id of ["custName", "custPhone", "custMemo"]) $(id).value = "";
-    $("agree").checked = !!opts.agreeChecked;  // 사장님 화면은 처음부터 체크
+    $("agree").checked = !!opts.agreeChecked;  // 관리자 화면은 처음부터 체크
     $("bookStatus").hidden = true;
     render();
   }
 
-  // 사장님 화면에서 AI·음성으로 칸을 채울 때 써요 (3단계)
+  // 관리자 화면에서 AI·음성으로 칸을 채울 때 써요 (3단계)
   function fill(values, force) {  // force: 빈 시간을 서버에 새로 물어봐요
     if (values.menu !== undefined) pick.menu = values.menu;
     if (values.date !== undefined) pick.date = values.date;

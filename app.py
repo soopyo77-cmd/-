@@ -1,6 +1,6 @@
 """티앤리 예약 서버.
 
-내 컴퓨터에서 실행:  .venv/bin/python app.py   →  http://localhost:5000  (손님)  /  http://localhost:5000/owner  (사장님)
+내 컴퓨터에서 실행:  .venv/bin/python app.py   →  http://localhost:5000  (손님)  /  http://localhost:5000/owner  (관리자)
 버셀에서는 api/index.py가 이 파일의 app을 불러와서 실행해요.
 """
 
@@ -68,7 +68,7 @@ if ON_SERVER:
     if not database.database_url():
         SETUP_PROBLEMS.append("데이터베이스가 연결되지 않았어요 (버셀 Storage에서 Neon을 연결해 주세요)")
     if not OWNER_PASSWORD:
-        SETUP_PROBLEMS.append("OWNER_PASSWORD(사장님 비밀번호)가 없어요")
+        SETUP_PROBLEMS.append("OWNER_PASSWORD(관리자 비밀번호)가 없어요")
     if not SECRET_KEY:
         SETUP_PROBLEMS.append("SECRET_KEY가 없어요")
 app.secret_key = SECRET_KEY or secrets.token_hex(32)
@@ -165,7 +165,7 @@ def fill_missing_codes(conn):
 
 
 def purge_if_due(conn):
-    """사장님이 장부를 열 때, 6시간에 한 번씩 오래된 정보를 정리해요 (매일 밤 자동 정리와 별도로 한 번 더)."""
+    """관리자가 장부를 열 때, 6시간에 한 번씩 오래된 정보를 정리해요 (매일 밤 자동 정리와 별도로 한 번 더)."""
     global _last_purge
     if time.time() - _last_purge > 6 * 3600:
         purge_old_data(conn)
@@ -275,7 +275,7 @@ def create_booking(data, source):
         # 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약되게 장부를 잠가요
         conn.begin_locked()
         if source == "online":
-            # 가짜 예약을 마구 넣는 걸 막아요 (사장님이 넣는 전화 예약은 제외)
+            # 가짜 예약을 마구 넣는 걸 막아요 (관리자가 넣는 전화 예약은 제외)
             who, pkey = client_key(), phone_key(b["phone"])
             if count_events(conn, "booking", who, 3600) >= BOOKING_MAX_PER_HOUR:
                 conn.rollback()
@@ -518,7 +518,7 @@ def api_my_lookup():
         conn.close()
 
 
-# ===== 사장님 로그인 =====
+# ===== 관리자 로그인 =====
 SHORT_LOGIN_SECONDS = 12 * 3600       # 보통 로그인: 12시간
 LONG_LOGIN_SECONDS = 30 * 24 * 3600   # "이 PC에서 로그인 유지": 30일
 
@@ -579,7 +579,7 @@ def api_me():
     return jsonify(owner=owner_logged_in(), ai=ai_fill.enabled())
 
 
-# ===== 사장님용 API =====
+# ===== 관리자용 API =====
 def row_to_dict(conn, r):
     b = dict(r)
     b.update(booking_summary(b))
@@ -625,7 +625,7 @@ def api_owner_month():
 @app.get("/api/owner/new")
 @owner_required
 def api_owner_new():
-    """사장님 화면이 30초마다 물어봐요: '마지막으로 본 예약 다음에 새로 들어온 예약 있어요?'
+    """관리자 화면이 30초마다 물어봐요: '마지막으로 본 예약 다음에 새로 들어온 예약 있어요?'
     after 없이 부르면 지금 가장 최근 예약 번호만 알려줘요."""
     conn = database.connect()
     try:
@@ -824,5 +824,5 @@ def api_health():
 
 if __name__ == "__main__":
     if not os.environ.get("OWNER_PASSWORD"):
-        print("⚠️  연습용 사장님 비밀번호(practice1234)를 쓰고 있어요. 실제 운영 전에 OWNER_PASSWORD를 꼭 바꾸세요.")
+        print("⚠️  연습용 관리자 비밀번호(practice1234)를 쓰고 있어요. 실제 운영 전에 OWNER_PASSWORD를 꼭 바꾸세요.")
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=False)

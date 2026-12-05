@@ -502,7 +502,7 @@ async function checkNew() {
     const url = lastSeenId === null ? "/api/owner/new" : "/api/owner/new?after=" + lastSeenId;
     const data = await api(url);
     if (lastSeenId !== null) {
-      const fresh = data.bookings.filter(b => b.source === "online");  // 사장님이 직접 넣은 전화 예약은 알리지 않아요
+      const fresh = data.bookings.filter(b => b.source === "online");  // 관리자가 직접 넣은 전화 예약은 알리지 않아요
       if (fresh.length) showNew(fresh);
       if (data.bookings.length) loadLedger();
     }

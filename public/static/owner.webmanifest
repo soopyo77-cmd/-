@@ -1,7 +1,7 @@
 {
   "name": "티앤리 예약 장부",
   "short_name": "티앤리 장부",
-  "description": "티앤리 동탄호수점 사장님 예약 장부",
+  "description": "티앤리 동탄호수점 관리자 예약 장부",
   "start_url": "/owner",
   "scope": "/",
   "display": "standalone",

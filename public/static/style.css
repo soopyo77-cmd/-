@@ -199,7 +199,7 @@ dl.info a { color: inherit; }
 @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .new-item { animation: none; } }
 
-/* 사장님 달력 (한 달 전체) */
+/* 관리자 달력 (한 달 전체) */
 .cal { display: flex; flex-direction: column; gap: 6px; }
 .cal-head { display: flex; align-items: center; gap: 6px; }
 .cal-head b { flex: 1 1 auto; text-align: center; font-family: var(--round); font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
@@ -222,7 +222,7 @@ dl.info a { color: inherit; }
 .cal-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 380px) { .cal-cell { min-height: 48px; } .cal-count { font-size: 0.66rem; } }
 
-/* 사장님 화면 맨 위: 가게 이름 왼쪽, 로그아웃 오른쪽 */
+/* 관리자 화면 맨 위: 가게 이름 왼쪽, 로그아웃 오른쪽 */
 .top-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .top-bar .brand { min-width: 0; }
 .top-bar .btn { flex: 0 0 auto; margin-top: 4px; }
@@ -262,6 +262,6 @@ body > .wrap { position: relative; }
 .branch-btn { flex: 0 0 auto; min-width: 104px; text-align: center; text-decoration: none; padding: 10px 16px; }
 .branch-btn.soon { background: transparent; border-color: var(--line); color: var(--muted); cursor: default; font-weight: 500; }
 
-/* 사장님 로그인 화면 로고 */
+/* 관리자 로그인 화면 로고 */
 .login-logo { padding: 48px 0 20px; }
 .login-logo[hidden], .top-bar[hidden] { display: none; }
