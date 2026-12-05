@@ -72,7 +72,7 @@ const BookingForm = (() => {
         lastCat = m.cat;
       }
       const sub = `${durationText(m.min)} · ${priceText(m)}` + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "");
-      mg.append(optButton(m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
+      mg.append(optButton(m.short || m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
     }
     const note = document.createElement("p");
     note.className = "hint cat-note";

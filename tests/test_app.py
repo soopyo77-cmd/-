@@ -199,3 +199,12 @@ def test_from_price_shows_tilde(client):
     r = client.post("/api/bookings", json=booking(client.app_module, menu="art69", start=11 * 60))
     assert r.status_code == 201
     assert "69,000원~" in r.get_json()["sms"]
+
+
+def test_lash_menus_use_full_names_in_messages(client):
+    """메뉴 칸에는 '속눈썹 연장'처럼 짧게 보여도, 문자에는 어떤 종류인지 전체 이름이 나가요."""
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am, menu="lash_personal", start=11 * 60))
+    assert r.status_code == 201 and "속눈썹 연장 (퍼스널 맞춤)" in r.get_json()["sms"]
+    r = client.post("/api/bookings", json=booking(am, menu="lash_pp_vital", start=13 * 60))
+    assert r.status_code == 201 and "바이탈 펌 (PP래쉬)" in r.get_json()["sms"]

@@ -25,8 +25,10 @@ MENU = [
     {"id": "handcare",   "cat": "케어",    "name": "손케어",                    "min": 20,  "price": 20000},  # ✏️ 가격
     {"id": "footcare",   "cat": "케어",    "name": "풋케어 (발각질+패디케어)",  "min": 40,  "price": 50000},
     {"id": "foot",       "cat": "케어",    "name": "발케어",                    "min": 30,  "price": 50000},  # ✏️ 시간
-    {"id": "lash_ext",   "cat": "속눈썹",  "name": "속눈썹 연장",               "min": 90,  "price": 70000, "member_price": 60000},
-    {"id": "lash_perm",  "cat": "속눈썹",  "name": "속눈썹펌 (PP래쉬)",         "min": 40,  "price": 50000, "member_price": 40000},
+    # 속눈썹: 종류(cat) 안에 시술이 들어가요. short는 메뉴 칸에 보이는 짧은 이름, name은 장부·문자에 쓰는 전체 이름
+    {"id": "lash_pp_ext",   "cat": "속눈썹 연장 (PP래쉬)",     "short": "속눈썹 연장", "name": "속눈썹 연장 (PP래쉬)",     "min": 90, "price": 70000, "member_price": 60000},
+    {"id": "lash_pp_vital", "cat": "속눈썹 연장 (PP래쉬)",     "short": "바이탈 펌",   "name": "바이탈 펌 (PP래쉬)",       "min": 40, "price": 50000, "member_price": 40000},
+    {"id": "lash_personal", "cat": "속눈썹 연장 (퍼스널 맞춤)", "short": "속눈썹 연장", "name": "속눈썹 연장 (퍼스널 맞춤)", "min": 90, "price": 70000, "member_price": 60000},  # ✏️ 가격
     {"id": "wax_face",   "cat": "왁싱",    "name": "페이스 왁싱",               "min": 30,  "price": 30000},  # ✏️ 가격
 ]
 
