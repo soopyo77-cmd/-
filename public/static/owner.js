@@ -16,11 +16,6 @@ async function api(path, options = {}) {
   return data;
 }
 
-function savedText(result) {
-  const when = `${result.booking.date_label} ${result.booking.time_label}`;
-  return result.booking.phone ? `${when} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.` : `${when} 예약을 저장했어요. (휴대폰 번호가 없어서 문자는 보내지 않았어요)`;
-}
-
 // ===== 로그인 =====
 function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; $("logoutBtn").hidden = true; }
 async function showOwner() {
@@ -31,11 +26,10 @@ async function showOwner() {
     formStarted = true;
     try { await BookingForm.start({
       endpoint: "/api/owner/bookings",
-      phoneOptional: true,   // 전화 예약은 번호 없이도 저장 가능 (그때는 문자 안 보냄)
       agreeChecked: true,    // 동의 칸은 항상 체크해 둬요
       onStartUnavailable(start) { aiStartTaken = start; },
       onDone(result) {
-        showStatus($("ownerStatus"), "ok", savedText(result));
+        showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
         closeForm();
         $("callText").value = "";
         loadLedger();
@@ -185,7 +179,7 @@ function openAiDialog(f) {
   const designer = f.designer === "any" ? "상관없음 (빈 선생님 자동 배정)" : (cfg.designers.find(d => d.id === f.designer) || {}).name;
   const day = cfg.days.find(d => d.date === f.date);
   const rows = [
-    ["손님", f.phone ? `${f.name} (${f.phone})` : `${f.name} (번호 없음 · 문자 안 보냄)`],
+    ["손님", `${f.name} (${f.phone})`],
     ["시술", `${menu.name} (${menu.min}분)`],
     ["선생님", designer],
     ["일시", `${day ? day.label : f.date} ${hhmmLabel(f.start)}`],
@@ -226,7 +220,7 @@ $("aiConfirm").addEventListener("click", async () => {
     BookingForm.reset();
     closeForm();
     $("callText").value = "";
-    showStatus($("ownerStatus"), "ok", savedText(result));
+    showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
     showStatus($("voiceStatus"), "ok", `✨ ${result.booking.date_label} ${result.booking.time_label} 예약을 잡았어요.`);
     loadLedger();
   } catch (err) {
@@ -360,7 +354,7 @@ function card(b) {
   top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
   if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
   const meta = document.createElement("div"); meta.className = "meta";
-  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone || "번호 없음"}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
+  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
   const row = document.createElement("div"); row.className = "row";
 
   const smsBtn = document.createElement("button");
@@ -375,9 +369,8 @@ function card(b) {
       try { await api(`/api/owner/bookings/${b.id}/remind`, { method: "POST" }); showStatus($("ownerStatus"), "ok", "알림 문자를 보냈어요."); smsFor = b.id; await loadLedger(); }
       catch (e) { showStatus($("ownerStatus"), "err", e.message); }
     });
-    remind.hidden = !b.phone;  // 번호가 없으면 문자를 보낼 수 없어요
     row.append(remind, confirmButton("예약 취소", "정말 취소할까요?", "danger", async () => {
-      try { await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" }); showStatus($("ownerStatus"), "ok", (b.phone ? `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.` : `${b.name} 님 예약을 취소했어요.`)); smsFor = b.id; }
+      try { await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" }); showStatus($("ownerStatus"), "ok", `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.`); smsFor = b.id; }
       catch (e) { showStatus($("ownerStatus"), "err", e.message); }
       loadLedger();
     }));

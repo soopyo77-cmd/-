@@ -189,7 +189,6 @@ def parse_call(text, today_label, days):
     if memo:
         fields["memo"] = memo
 
-    # 휴대폰 번호는 없어도 예약할 수 있어서 '못 찾은 칸'에 넣지 않아요
-    labels = [("name", "이름"), ("menu", "시술"), ("date", "날짜"), ("start", "시간")]
+    labels = [("name", "이름"), ("phone", "휴대폰 번호"), ("menu", "시술"), ("date", "날짜"), ("start", "시간")]
     missing = [label for key, label in labels if key not in fields]
     return {"fields": fields, "missing": missing}

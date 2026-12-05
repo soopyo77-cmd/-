@@ -184,7 +184,7 @@ const BookingForm = (() => {
       const dd = document.createElement("dd"); dd.textContent = v;
       dl.append(dt, dd);
     }
-    $("bookBtn").disabled = !(m && chosen && $("custName").value.trim() && (phoneOk($("custPhone").value) || (opts.phoneOptional && !$("custPhone").value.trim())) && $("agree").checked);
+    $("bookBtn").disabled = !(m && chosen && $("custName").value.trim() && phoneOk($("custPhone").value) && $("agree").checked);
   }
 
   async function submit() {

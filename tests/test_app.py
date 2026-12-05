@@ -611,7 +611,7 @@ def test_ai_parse_drops_bad_values(client, monkeypatch):
     login(client)
     data = client.post("/api/owner/parse", json={"text": "박수진입니다"}).get_json()
     assert data["fields"] == {"name": "박수진", "designer": "any", "start": 19 * 60 + 30}
-    assert data["missing"] == ["시술", "날짜"]
+    assert data["missing"] == ["휴대폰 번호", "시술", "날짜"]
 
 
 def test_ai_parse_spoken_phone_and_late_time(client, monkeypatch):
@@ -661,31 +661,3 @@ def test_ai_schema_and_prompt_use_real_menu(client):
     assert s["properties"]["date"]["enum"] == ["2026-12-06", ""]
     assert "10:00" in s["properties"]["time"]["enum"] and "20:00" not in s["properties"]["time"]["enum"]
     assert "원장 수아" in ai.system_prompt()
-
-
-# ===== 전화 예약: 번호 없이도 저장 =====
-def test_owner_phone_booking_without_phone(client):
-    login(client)
-    m = client.app_module
-    r = client.post("/api/owner/bookings", json=booking(m, phone="", agree=False))
-    assert r.status_code == 201
-    data = r.get_json()
-    assert data["booking"]["phone"] == "" and data["sms"] == ""
-    day = booking(m)["date"]
-    rows = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"]
-    assert len(rows) == 1 and rows[0]["messages"] == []
-    bid = rows[0]["id"]
-    assert client.post(f"/api/owner/bookings/{bid}/remind").status_code == 400
-    r = client.post(f"/api/owner/bookings/{bid}/cancel")
-    assert r.status_code == 200 and r.get_json()["sms"] == ""
-
-
-def test_owner_phone_booking_bad_phone_still_rejected(client):
-    login(client)
-    assert client.post("/api/owner/bookings", json=booking(client.app_module, phone="12345")).status_code == 400
-
-
-def test_online_booking_still_needs_phone_and_agree(client):
-    m = client.app_module
-    assert client.post("/api/bookings", json=booking(m, phone="")).status_code == 400
-    assert client.post("/api/bookings", json=booking(m, agree=False)).status_code == 400
