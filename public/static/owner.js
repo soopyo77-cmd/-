@@ -176,12 +176,10 @@ function openAiDialog(f) {
   aiFields = f;
   const cfg = BookingForm.getConfig();
   const menu = cfg.menu.find(m => m.id === f.menu);
-  const designer = f.designer === "any" ? "상관없음 (빈 선생님 자동 배정)" : (cfg.designers.find(d => d.id === f.designer) || {}).name;
   const day = cfg.days.find(d => d.date === f.date);
   const rows = [
     ["손님", `${f.name} (${f.phone})`],
     ["시술", `${menu.name} (${menu.min}분)`],
-    ["선생님", designer],
     ["일시", `${day ? day.label : f.date} ${hhmmLabel(f.start)}`],
   ];
   if (f.memo) rows.push(["요청", f.memo]);

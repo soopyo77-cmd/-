@@ -1,8 +1,8 @@
 // 예약 양식 — 손님 화면과 사장님의 전화 예약 입력이 같이 써요.
-// 화면에 필요한 요소들은 id로 찾아요 (menuGrid, designerGrid, dayRow, timeGrid, custName …)
+// 화면에 필요한 요소들은 id로 찾아요 (menuGrid, dayRow, timeGrid, custName …)
 const BookingForm = (() => {
   const $ = id => document.getElementById(id);
-  const pick = { menu: null, designer: null, date: null, start: null };
+  const pick = { menu: null, designer: "any", date: null, start: null };  // 선생님은 고르지 않고 빈 선생님 자동 배정
   let config = null;
   let times = [];
   let opts = {};
@@ -16,7 +16,6 @@ const BookingForm = (() => {
     return [h ? `${h}시간` : "", m ? `${m}분` : ""].filter(Boolean).join(" ");
   };
   const menuOf = id => config.menu.find(m => m.id === id);
-  const designerName = id => id === "any" ? "상관없음" : (config.designers.find(d => d.id === id) || {}).name;
   const dayOf = date => config.days.find(d => d.date === date);
 
   function formatPhone(v) {
@@ -117,13 +116,6 @@ const BookingForm = (() => {
     mg.append(note);
     $("pickMenu").textContent = pick.menu ? menuOf(pick.menu).name : "";
 
-    const dg = $("designerGrid"); dg.innerHTML = "";
-    dg.append(optButton("상관없음", "가장 빠른 선생님", pick.designer === "any", () => { pick.designer = "any"; pick.start = null; loadTimes(); }));
-    for (const d of config.designers) {
-      dg.append(optButton(d.name, "", pick.designer === d.id, () => { pick.designer = d.id; pick.start = null; loadTimes(); }));
-    }
-    $("pickDesigner").textContent = pick.designer ? designerName(pick.designer) : "";
-
     const dr = $("dayRow");
     const keepScroll = dr.scrollLeft;  // 옆으로 넘겨둔 위치를 기억했다가 그대로 둬요
     dr.innerHTML = "";
@@ -145,7 +137,7 @@ const BookingForm = (() => {
 
     const tg = $("timeGrid"); tg.innerHTML = "";
     if (!pick.menu || !pick.designer || !pick.date) {
-      $("timeHint").textContent = "시술, 선생님, 날짜를 먼저 골라 주세요.";
+      $("timeHint").textContent = "시술과 날짜를 먼저 골라 주세요.";
     } else if (loading && !times.length) {
       $("timeHint").textContent = "예약 가능한 시간을 불러오는 중이에요…";
     } else {
@@ -176,7 +168,6 @@ const BookingForm = (() => {
     const rows = [
       ["시술", m ? `${m.name} (${durationText(m.min)})` : "-"],
       ["가격", m ? priceText(m) + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "") : "-"],
-      ["선생님", pick.designer ? designerName(pick.designer) + (pick.designer === "any" ? " (자동 배정)" : "") : "-"],
       ["일시", pick.date && chosen ? `${dayOf(pick.date).label} ${chosen.label}` : "-"],
     ];
     for (const [k, v] of rows) {
@@ -215,7 +206,7 @@ const BookingForm = (() => {
   }
 
   function reset() {
-    pick.menu = pick.designer = pick.date = null; pick.start = null;
+    pick.menu = pick.date = null; pick.designer = "any"; pick.start = null;
     times = [];
     for (const id of ["custName", "custPhone", "custMemo"]) $(id).value = "";
     $("agree").checked = !!opts.agreeChecked;  // 사장님 화면은 처음부터 체크
@@ -226,7 +217,6 @@ const BookingForm = (() => {
   // 사장님 화면에서 AI·음성으로 칸을 채울 때 써요 (3단계)
   function fill(values, force) {  // force: 빈 시간을 서버에 새로 물어봐요
     if (values.menu !== undefined) pick.menu = values.menu;
-    if (values.designer !== undefined) pick.designer = values.designer;
     if (values.date !== undefined) pick.date = values.date;
     if (values.start !== undefined) pick.start = values.start;
     if (values.name !== undefined) $("custName").value = values.name;

@@ -569,7 +569,7 @@ def fake_ai(monkeypatch, app_module, answer):
 
 
 def ai_answer(**over):
-    a = {"name": "", "phone_spoken": "", "menu": "", "designer": "any", "date": "", "time": "", "memo": ""}
+    a = {"name": "", "phone_spoken": "", "menu": "", "date": "", "time": "", "memo": ""}
     a.update(over)
     return a
 
@@ -589,14 +589,14 @@ def test_ai_parse_off_without_key(client):
 def test_ai_parse_fills_fields_and_hides_phone(client, monkeypatch):
     m = client.app_module
     day = open_day(m)
-    sent = fake_ai(monkeypatch, m, ai_answer(name="김민지", menu="gel_one", designer="suah",
+    sent = fake_ai(monkeypatch, m, ai_answer(name="김민지", menu="gel_one",
                                               date=day, time="14:00", memo="제거 필요"))
     login(client)
     assert client.get("/api/owner/me").get_json()["ai"] is True
     r = client.post("/api/owner/parse", json={"text": "내일 오후 2시 김민지 젤네일 원장님, 번호 010 9876 5432 제거 필요"})
     assert r.status_code == 200
     data = r.get_json()
-    assert data["fields"] == {"name": "김민지", "phone": "010-9876-5432", "menu": "gel_one", "designer": "suah",
+    assert data["fields"] == {"name": "김민지", "phone": "010-9876-5432", "menu": "gel_one", "designer": "any",
                               "date": day, "start": 14 * 60, "memo": "제거 필요"}
     assert data["missing"] == []
     # 휴대폰 번호는 AI에게 보내지 않아요
@@ -606,7 +606,7 @@ def test_ai_parse_fills_fields_and_hides_phone(client, monkeypatch):
 
 def test_ai_parse_drops_bad_values(client, monkeypatch):
     m = client.app_module
-    fake_ai(monkeypatch, m, ai_answer(name="박수진", phone_spoken="공일공", menu="nope", designer="ghost",
+    fake_ai(monkeypatch, m, ai_answer(name="박수진", phone_spoken="공일공", menu="nope",
                                       date="1999-01-01", time="19:30"))
     login(client)
     data = client.post("/api/owner/parse", json={"text": "박수진입니다"}).get_json()
@@ -660,4 +660,4 @@ def test_ai_schema_and_prompt_use_real_menu(client):
     assert "gel_one" in s["properties"]["menu"]["enum"]
     assert s["properties"]["date"]["enum"] == ["2026-12-06", ""]
     assert "10:00" in s["properties"]["time"]["enum"] and "20:00" not in s["properties"]["time"]["enum"]
-    assert "원장 수아" in ai.system_prompt()
+    assert "젤네일 원컬러" in ai.system_prompt() and "designer" not in s["properties"]
