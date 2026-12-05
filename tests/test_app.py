@@ -253,3 +253,10 @@ def test_real_shop_links(client):
     shop = client.get("/api/config").get_json()["shop"]
     assert shop["instagram_url"] == "https://www.instagram.com/tanry_dongtan_lake/"
     assert shop["map_url"].startswith("https://map.naver.com/p/entry/place/1217475958")
+
+
+def test_real_address_and_phone_in_messages(client):
+    shop = client.get("/api/config").get_json()["shop"]
+    assert shop["phone"] == "0507-1480-1136" and "동탄순환대로 127-9" in shop["address"]
+    sms_text = client.post("/api/bookings", json=booking(client.app_module)).get_json()["sms"]
+    assert "0507-1480-1136" in sms_text and "우성애비뉴타워 3층 310호" in sms_text

@@ -56,7 +56,11 @@ fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   if (!data || !data.shop) return;
   const s = data.shop;
   $("address").textContent = s.address;
-  $("phone").textContent = s.phone;
+  // 전화번호를 누르면 바로 전화가 걸려요
+  const tel = document.createElement("a");
+  tel.href = "tel:" + s.phone.replace(/[^0-9+]/g, "");
+  tel.textContent = s.phone;
+  $("phone").replaceChildren(tel);
   $("hours").textContent = (s.closed_weekday === null ? "매일 " : "") + s.hours;
   if (s.event) { $("eventText").textContent = s.event; $("eventBox").hidden = false; }
   if (s.map_url && s.map_url.startsWith("https://")) $("mapBtn").href = s.map_url;
