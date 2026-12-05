@@ -42,7 +42,7 @@ def cancel_text(b):
     return (
         f"[{SHOP['name']}] {b['name']} 고객님, "
         f"{date_label(b['date'])} {time_label(b['start'])} 예약이 취소되었어요.\n"
-        f"다시 예약하시려면 {SHOP['phone']}로 연락 주세요."
+        f"다시 예약하시려면 {SHOP['site_url']} 를 이용해주세요."
     )
 
 

@@ -274,3 +274,12 @@ def test_vercel_rewritten_api_path_is_restored(client):
     # __path 없이 /api/index 로 와도, 원래 주소 정보가 있으면 되돌려요
     r = client.get("/api/index", headers={"X-Matched-Path": "/api/today"})
     assert r.status_code == 200 and "times" in r.get_json()
+
+
+def test_cancel_message_points_to_booking_site(client):
+    am = client.app_module
+    client.post("/api/bookings", json=booking(am))
+    login(client)
+    b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
+    text = client.post(f"/api/owner/bookings/{b['id']}/cancel").get_json()["sms"]
+    assert "다시 예약하시려면 https://tnl-booking.vercel.app 를 이용해주세요." in text
