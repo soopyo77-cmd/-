@@ -481,3 +481,35 @@ def test_old_bookings_get_codes_and_my_page_serves(client):
     assert row["code"] and row["token"]
     assert "내 예약 확인" in client.get("/my").get_data(as_text=True)
     assert "내 예약 확인" in client.get("/my/abc").get_data(as_text=True)
+
+
+# ===================== 가게 PC 새 예약 알림 =====================
+
+def test_new_bookings_feed(client):
+    am = client.app_module
+    assert client.get("/api/owner/new").status_code == 401
+    login(client)
+    first = client.get("/api/owner/new").get_json()
+    assert first["bookings"] == []
+    start_id = first["latest_id"]
+    client.post("/api/bookings", json=booking(am, name="새손님"))
+    data = client.get(f"/api/owner/new?after={start_id}").get_json()
+    assert [b["name"] for b in data["bookings"]] == ["새손님"] and data["bookings"][0]["source"] == "online"
+    assert data["latest_id"] > start_id
+    assert client.get(f"/api/owner/new?after={data['latest_id']}").get_json()["bookings"] == []
+
+
+def test_login_expires_after_12_hours_unless_remembered(client, monkeypatch):
+    am = client.app_module
+    real_time = am.time.time
+    login(client)
+    assert client.get("/api/owner/me").get_json()["owner"] is True
+    monkeypatch.setattr(am.time, "time", lambda: real_time() + 13 * 3600)
+    assert client.get("/api/owner/me").get_json()["owner"] is False
+    assert client.get("/api/owner/bookings").status_code == 401
+    monkeypatch.setattr(am.time, "time", real_time)
+    assert client.post("/api/owner/login", json={"password": "practice1234", "remember": True}).get_json()["remember"]
+    monkeypatch.setattr(am.time, "time", lambda: real_time() + 29 * 24 * 3600)
+    assert client.get("/api/owner/me").get_json()["owner"] is True
+    monkeypatch.setattr(am.time, "time", lambda: real_time() + 31 * 24 * 3600)
+    assert client.get("/api/owner/me").get_json()["owner"] is False

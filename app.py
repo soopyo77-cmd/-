@@ -76,7 +76,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=ON_SERVER or os.environ.get("COOKIE_SECURE") == "1",  # 인터넷(HTTPS)에서는 보안 쿠키
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # 쿠키 최대 수명 (실제 유지 시간은 아래 로그인 때 정해요)
     MAX_CONTENT_LENGTH=32 * 1024,  # 너무 큰 요청은 받지 않아요
 )
 
@@ -510,10 +510,19 @@ def api_my_lookup():
 
 
 # ===== 사장님 로그인 =====
+SHORT_LOGIN_SECONDS = 12 * 3600       # 보통 로그인: 12시간
+LONG_LOGIN_SECONDS = 30 * 24 * 3600   # "이 PC에서 로그인 유지": 30일
+
+
+def owner_logged_in():
+    return bool(session.get("owner")) and time.time() < float(session.get("exp", 0))
+
+
 def owner_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not session.get("owner"):
+        if not owner_logged_in():
+            session.clear()
             return jsonify(error="로그인이 필요해요."), 401
         return fn(*args, **kwargs)
     return wrapper
@@ -542,10 +551,12 @@ def api_login():
         conn.execute("DELETE FROM rate_events WHERE kind = 'login_fail' AND key = ?", (who,))
     finally:
         conn.close()
+    remember = bool((request.get_json(silent=True) or {}).get("remember"))
     session.clear()
     session["owner"] = True
+    session["exp"] = time.time() + (LONG_LOGIN_SECONDS if remember else SHORT_LOGIN_SECONDS)
     session.permanent = True
-    return jsonify(ok=True)
+    return jsonify(ok=True, remember=remember)
 
 
 @app.post("/api/owner/logout")
@@ -556,7 +567,7 @@ def api_logout():
 
 @app.get("/api/owner/me")
 def api_me():
-    return jsonify(owner=bool(session.get("owner")))
+    return jsonify(owner=owner_logged_in())
 
 
 # ===== 사장님용 API =====
@@ -580,6 +591,31 @@ def api_owner_bookings():
             "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? GROUP BY date",
             (now_kst().date().isoformat(),))}
         return jsonify(date=date, bookings=[row_to_dict(conn, r) for r in rows], counts=counts)
+    finally:
+        conn.close()
+
+
+@app.get("/api/owner/new")
+@owner_required
+def api_owner_new():
+    """사장님 화면이 30초마다 물어봐요: '마지막으로 본 예약 다음에 새로 들어온 예약 있어요?'
+    after 없이 부르면 지금 가장 최근 예약 번호만 알려줘요."""
+    conn = database.connect()
+    try:
+        latest = conn.fetchone("SELECT MAX(id) AS m FROM bookings")
+        latest_id = int(latest["m"] or 0) if latest else 0
+        try:
+            after = int(request.args.get("after", ""))
+        except ValueError:
+            return jsonify(latest_id=latest_id, bookings=[])
+        rows = conn.fetchall("SELECT * FROM bookings WHERE id > ? ORDER BY id LIMIT 20", (after,))
+        out = []
+        for r in rows:
+            info = booking_summary(r)
+            out.append({"id": r["id"], "date": r["date"], "date_label": info["date_label"],
+                        "time_label": info["time_label"], "name": r["name"], "menu_name": info["menu_name"],
+                        "designer_name": info["designer_name"], "source": r["source"], "status": r["status"]})
+        return jsonify(latest_id=latest_id, bookings=out)
     finally:
         conn.close()
 

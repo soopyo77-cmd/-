@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="manifest" href="/static/owner.webmanifest">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 </head>
 <body>
 <div class="wrap">
@@ -24,12 +27,22 @@
     <h2>사장님 로그인</h2>
     <form id="loginForm" class="col">
       <label class="field"><span>비밀번호</span><input id="password" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input type="checkbox" id="remember"><span>이 PC에서 로그인 유지 (30일) — 가게 PC에서만 켜 주세요</span></label>
       <button class="btn" type="submit">로그인</button>
       <div class="status" id="loginStatus" hidden></div>
     </form>
   </section>
 
   <div id="ownerView" class="wrap" style="max-width:none" hidden>
+    <!-- 새 예약 알림 -->
+    <section class="step alert-bar" id="alertBar">
+      <div class="alert-row">
+        <span class="live-dot" id="liveDot" aria-hidden="true"></span>
+        <span id="liveText">새 예약을 30초마다 확인하고 있어요</span>
+        <button class="btn small" id="alertOnBtn" type="button">🔔 소리·알림 켜기</button>
+      </div>
+      <div id="newList" class="col" aria-live="polite"></div>
+    </section>
     <!-- 전화 예약: 음성 -->
     <section class="step" id="voiceBox">
       <h2>📞 전화 예약 음성 입력</h2>

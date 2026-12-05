@@ -34,17 +34,18 @@ async function showOwner() {
     }); } catch (e) { formStarted = false; return; }  // 오류 내용은 화면 위쪽에 보여줘요
   }
   loadLedger();
+  startWatching();
 }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   try {
-    await api("/api/owner/login", { method: "POST", body: JSON.stringify({ password: $("password").value }) });
+    await api("/api/owner/login", { method: "POST", body: JSON.stringify({ password: $("password").value, remember: $("remember").checked }) });
     $("password").value = "";
     $("loginStatus").hidden = true;
     showOwner();
   } catch (err) { showStatus($("loginStatus"), "err", err.message); }
 });
-$("logoutBtn").addEventListener("click", async () => { await api("/api/owner/logout", { method: "POST" }).catch(() => {}); showLogin(); });
+$("logoutBtn").addEventListener("click", async () => { stopWatching(); await api("/api/owner/logout", { method: "POST" }).catch(() => {}); showLogin(); });
 
 // ===== 음성으로 채우기 (아이폰 사파리·갤럭시 크롬: 버튼 한 번에 바로 듣기) =====
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -237,3 +238,113 @@ function renderSms() {
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({ owner: false }));
   if (me.owner) showOwner(); else showLogin();
 })();
+
+
+// ===== 새 예약 알림 (가게 PC에 켜두는 용도) =====
+let lastSeenId = null;
+let watchTimer = null;
+let unseen = 0;
+let audioCtx = null;
+const baseTitle = document.title;
+let alertsOn = false;
+try { alertsOn = localStorage.getItem("tnl-alerts") === "on"; } catch (e) {}
+
+function setLive(ok, text) {
+  $("liveDot").classList.toggle("off", !ok);
+  $("liveText").textContent = text;
+}
+
+// "띵동" 소리 (따로 소리 파일 없이 브라우저가 직접 만들어요)
+function ding() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [[880, 0], [660, 0.18]].forEach(([freq, t]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, now + t);
+    g.gain.exponentialRampToValueAtTime(0.35, now + t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.5);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(now + t); o.stop(now + t + 0.55);
+  });
+}
+
+function updateAlertButton() {
+  $("alertOnBtn").textContent = alertsOn && audioCtx ? "🔔 소리·알림 켜짐" : "🔔 소리·알림 켜기";
+  $("alertOnBtn").classList.toggle("ghost", alertsOn && !!audioCtx);
+}
+
+// 브라우저는 사람이 한 번 눌러줘야 소리를 낼 수 있어서, 버튼으로 켜요
+$("alertOnBtn").addEventListener("click", async () => {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume();
+  } catch (e) { audioCtx = null; }
+  alertsOn = true;
+  try { localStorage.setItem("tnl-alerts", "on"); } catch (e) {}
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch (e) {}
+  }
+  ding();
+  updateAlertButton();
+});
+// 예전에 켜두었으면, 화면을 처음 누르는 순간 소리를 다시 준비해요
+document.addEventListener("pointerdown", () => {
+  if (alertsOn && !audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    updateAlertButton();
+  }
+}, { once: true });
+
+function showNew(list) {
+  const box = $("newList");
+  for (const b of list) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "new-item";
+    const title = document.createElement("b"); title.textContent = "🆕 새 예약";
+    const text = document.createElement("span");
+    text.textContent = `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name} (${b.designer_name})`;
+    item.append(title, text);
+    item.addEventListener("click", () => {
+      ownerDate = b.date; loadLedger();
+      item.remove(); unseen = Math.max(0, unseen - 1); updateTitle();
+      document.querySelector(".ledger-top").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    box.prepend(item);
+    if (alertsOn && "Notification" in window && Notification.permission === "granted") {
+      try { new Notification("티앤리 새 예약", { body: text.textContent, icon: "/static/icons/icon-192.png", tag: "booking-" + b.id }); } catch (e) {}
+    }
+  }
+  unseen += list.length;
+  updateTitle();
+  if (alertsOn) ding();
+}
+
+function updateTitle() { document.title = unseen ? `(${unseen}) 새 예약 · ${baseTitle}` : baseTitle; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; updateTitle(); } });
+
+async function checkNew() {
+  try {
+    const url = lastSeenId === null ? "/api/owner/new" : "/api/owner/new?after=" + lastSeenId;
+    const data = await api(url);
+    if (lastSeenId !== null) {
+      const fresh = data.bookings.filter(b => b.source === "online");  // 사장님이 직접 넣은 전화 예약은 알리지 않아요
+      if (fresh.length) showNew(fresh);
+      if (data.bookings.length) loadLedger();
+    }
+    lastSeenId = Math.max(lastSeenId || 0, data.latest_id, ...data.bookings.map(b => b.id));
+    const t = new Date();
+    setLive(true, `새 예약을 30초마다 확인하고 있어요 · 마지막 확인 ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
+  } catch (e) {
+    setLive(false, "새 예약을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  }
+}
+
+function startWatching() {
+  if (watchTimer) return;
+  updateAlertButton();
+  checkNew();
+  watchTimer = setInterval(checkNew, 30 * 1000);
+}
+function stopWatching() { clearInterval(watchTimer); watchTimer = null; lastSeenId = null; }

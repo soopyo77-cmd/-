@@ -185,3 +185,14 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 .copy-btn { font: 600 0.78rem var(--body); color: var(--accent); background: var(--paper); border: 1px solid var(--accent); border-radius: 999px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
 .copy-btn.done { background: var(--accent); color: var(--paper); }
 .copy-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* 새 예약 알림 */
+.alert-bar { gap: 8px; padding: 12px 14px; }
+.alert-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.88rem; color: var(--muted); }
+.alert-row span:nth-child(2) { flex: 1 1 180px; min-width: 0; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); flex: 0 0 auto; }
+.live-dot.off { background: var(--bad); box-shadow: 0 0 0 4px var(--bad-soft); }
+.new-item { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--fg); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; cursor: pointer; animation: pop .35s ease-out; }
+.new-item b { color: var(--accent); font-family: var(--round); font-weight: 800; }
+@keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .new-item { animation: none; } }
