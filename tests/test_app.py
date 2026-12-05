@@ -212,7 +212,9 @@ def test_lash_menus_use_full_names_in_messages(client):
 
 
 def test_home_and_booking_pages(client):
-    assert "오늘 예약 가능한 시간" in client.get("/").get_data(as_text=True)
+    landing = client.get("/").get_data(as_text=True)
+    assert "Tanry" in landing and 'href="/dongtan"' in landing
+    assert "오늘 예약 가능한 시간" in client.get("/dongtan").get_data(as_text=True)
     assert "시술 고르기" in client.get("/book").get_data(as_text=True)
 
 

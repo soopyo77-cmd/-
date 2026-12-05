@@ -324,8 +324,14 @@ def booking_summary(b):
 
 # ===== 손님용 화면과 API =====
 @app.get("/")
+def landing_page():
+    """맨 앞 화면: 로고와 지점 고르기 (인계동 본점 / 동탄호수점)."""
+    return send_from_directory(STATIC_DIR, "landing.html")
+
+
+@app.get("/dongtan")
 def home_page():
-    """첫 화면: 가게 소개, 오늘 예약 가능한 시간, 지도·인스타그램·예약 버튼."""
+    """동탄호수점 첫 화면: 가게 소개, 오늘 예약 가능한 시간, 지도·인스타그램·예약 버튼."""
     return send_from_directory(STATIC_DIR, "home.html")
 
 

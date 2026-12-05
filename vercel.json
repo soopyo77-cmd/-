@@ -6,6 +6,10 @@
   "rewrites": [
     {
       "source": "/",
+      "destination": "/static/landing.html"
+    },
+    {
+      "source": "/dongtan",
       "destination": "/static/home.html"
     },
     {

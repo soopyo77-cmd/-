@@ -246,3 +246,18 @@ body > .wrap { position: relative; }
 .hero .kakao-btn { top: 16px; right: 16px; }
 .kakao-btn img { width: 100%; height: 100%; display: block; }
 .kakao-btn[hidden] { display: none; }
+
+/* ===== 맨 앞 화면 (로고 + 지점 고르기) ===== */
+.landing-page { min-height: 100vh; min-height: 100dvh; display: flex; }
+.landing { margin: auto; width: 100%; max-width: 420px; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; gap: 56px; }
+.logo-block { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.logo { margin: 0; font-family: var(--body); font-weight: 200; font-size: clamp(4.2rem, 22vw, 6.5rem); line-height: 1;
+  letter-spacing: 0.04em; color: var(--accent); }
+.logo-line { width: 44px; height: 1px; background: var(--accent); opacity: 0.6; }
+.logo-sub { margin: 0; font-size: 0.82rem; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); }
+.branches { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.branch { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 14px 20px; }
+.branch-name { font-family: var(--round); font-weight: 800; font-size: 1.1rem; }
+.branch-btn { flex: 0 0 auto; min-width: 104px; text-align: center; text-decoration: none; padding: 10px 16px; }
+.branch-btn.soon { background: transparent; border-color: var(--line); color: var(--muted); cursor: default; font-weight: 500; }

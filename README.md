@@ -13,8 +13,9 @@
 | `sms.py` | 문자 문구와 발송. 나중에 문자 회사 연결 |
 | `ai_fill.py` | AI 자동 채우기: 통화 내용 글자 → 예약 칸 (Claude) |
 | `api/index.py` | 버셀이 서버를 켤 때 여는 입구 파일 |
-| `vercel.json` | 버셀 주소 설정 (`/` 첫 화면, `/book` 예약, `/owner` 사장님 화면, `/api/...` 서버) |
-| `public/static/home.html` | 첫 화면 (가게 소개, 오늘 예약 가능 시간, 지도·인스타그램, 예약하러 가기) |
+| `vercel.json` | 버셀 주소 설정 (`/` 로고·지점 선택, `/dongtan` 동탄호수점 첫 화면, `/book` 예약, `/owner` 사장님 화면, `/api/...` 서버) |
+| `public/static/landing.html` | 맨 앞 화면 (Tanry 로고, 인계동 본점·동탄호수점 고르기) |
+| `public/static/home.html` | 동탄호수점 첫 화면 (가게 소개, 오늘 예약 가능 시간, 지도·인스타그램, 예약하러 가기) |
 | `public/static/book.html` | 예약 화면 (`/book`) |
 | `public/static/my.html` | 손님 내 예약 확인 (`/my`, 문자 속 링크 `/my/비밀값`) |
 | `public/static/` | 그 밖의 화면 파일 (사장님 화면, 디자인, 글씨체) |
