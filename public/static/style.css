@@ -144,6 +144,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: var(--paper); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chip.more { border-color: var(--line); color: var(--muted); }
+.chip.off { border-color: var(--line); color: var(--muted); text-decoration: line-through; opacity: 0.55; cursor: default; }
 dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 0.92rem; }
 dl.info dt { color: var(--muted); }
 dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -232,3 +233,6 @@ dl.info a { color: inherit; }
 .ai-dialog::backdrop { background: rgba(20, 12, 24, 0.45); }
 .ai-dialog h2 { margin: 0; font-family: var(--round); font-size: 1.1rem; }
 .ai-dialog .summary { font-size: 1rem; gap: 8px 14px; }
+/* 첫 화면: 오늘 시간표를 칸 맞춰서 */
+#todayTimes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+#todayTimes .chip { justify-content: center; padding: 0 6px; white-space: nowrap; }

@@ -27,21 +27,16 @@ fetch("/api/today", { cache: "no-store" }).then(async r => {
   if (!r.ok || !data) { hint.textContent = (data && data.error) || "지금은 예약 가능한 시간을 불러올 수 없어요. 예약하러 가기를 눌러 주세요."; return; }
   $("todayLabel").textContent = data.label;
   if (data.closed) { hint.textContent = "오늘은 쉬는 날이에요. 다른 날짜로 예약해 주세요."; return; }
-  if (!data.times.length) { hint.textContent = "오늘 예약은 마감됐어요. 내일 이후 날짜로 예약해 주세요."; return; }
-  const max = 8;
-  for (const t of data.times.slice(0, max)) {
-    const a = document.createElement("a");
-    a.className = "chip";
-    a.href = "/book?date=" + encodeURIComponent(data.date);
-    a.textContent = t.label;
-    box.append(a);
+  // 영업시간 전체를 보여주고, 예약이 찬 시간·지난 시간은 흐리게 표시해요
+  for (const t of data.slots || []) {
+    const el = document.createElement(t.available ? "a" : "span");
+    el.className = "chip" + (t.available ? "" : " off");
+    el.textContent = t.label;
+    if (t.available) el.href = "/book?date=" + encodeURIComponent(data.date);
+    else el.setAttribute("aria-label", t.label + " 예약 불가");
+    box.append(el);
   }
-  if (data.times.length > max) {
-    const more = document.createElement("a");
-    more.className = "chip more";
-    more.href = "/book?date=" + encodeURIComponent(data.date);
-    more.textContent = `+${data.times.length - max}개 더`;
-    box.append(more);
-  }
-  hint.textContent = "시술과 선생님에 따라 가능한 시간이 조금 달라질 수 있어요. 시간을 누르면 예약 화면으로 가요.";
+  hint.textContent = data.times.length
+    ? "시술에 따라 가능한 시간이 조금 달라질 수 있어요. 시간을 누르면 예약 화면으로 가요."
+    : "오늘 예약은 마감됐어요. 내일 이후 날짜로 예약해 주세요.";
 }).catch(() => { $("todayHint").textContent = "인터넷 연결을 확인하고 새로고침해 주세요."; });

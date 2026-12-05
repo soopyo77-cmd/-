@@ -248,6 +248,10 @@ def test_today_times_from_morning(client, monkeypatch):
         assert r.status_code == 201
     times = [t["start"] for t in client.get("/api/today").get_json()["times"]]
     assert 10 * 60 not in times and 11 * 60 in times
+    # 첫 화면은 영업시간 전체를 보여주고, 10시는 '불가'로 표시해요
+    slots = client.get("/api/today").get_json()["slots"]
+    assert slots[0] == {"start": 10 * 60, "label": "오전 10:00", "available": False}
+    assert len(slots) == 20 and slots[-1]["start"] == 19 * 60 + 30
 
 
 def test_real_shop_links(client):

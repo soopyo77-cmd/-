@@ -363,18 +363,19 @@ def api_today():
     today = open_days()[0]
     shortest = min(m["min"] for m in MENU)
     if today["closed"]:
-        return jsonify(date=today["date"], label=today["label"], closed=True, times=[])
+        return jsonify(date=today["date"], label=today["label"], closed=True, times=[], slots=[])
     conn = database.connect()
     try:
         now = now_kst()
         now_min = now.hour * 60 + now.minute
         busy = busy_ranges(conn, today["date"])
-        times = []
+        slots = []  # 영업시간 전체 (예약 가능 여부 포함)
         for t in range(SHOP["open"], SHOP["close"], SHOP["step"]):
             end = t + shortest
-            if t > now_min and end <= SHOP["close"] and free_designer(busy, "any", t, end):
-                times.append({"start": t, "label": sms.time_label(t)})
-        return jsonify(date=today["date"], label=today["label"], closed=False, times=times)
+            ok = t > now_min and end <= SHOP["close"] and free_designer(busy, "any", t, end) is not None
+            slots.append({"start": t, "label": sms.time_label(t), "available": ok})
+        times = [{"start": s["start"], "label": s["label"]} for s in slots if s["available"]]
+        return jsonify(date=today["date"], label=today["label"], closed=False, times=times, slots=slots)
     finally:
         conn.close()
 
