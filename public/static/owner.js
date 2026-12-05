@@ -1,0 +1,239 @@
+// owner.html 화면의 동작 (보안 규칙 때문에 HTML 안이 아니라 따로 파일로 둬요)
+const $ = id => document.getElementById(id);
+let ownerDate = null;
+let bookings = [];
+let counts = {};
+let smsFor = null;
+let formStarted = false;
+
+function showStatus(el, kind, text) { el.className = "status " + kind; el.textContent = text; el.hidden = false; }
+
+async function api(path, options = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin(); throw new Error(data.error || "로그인이 필요해요."); }
+  if (!r.ok) throw new Error(data.error || "요청을 처리하지 못했어요.");
+  return data;
+}
+
+// ===== 로그인 =====
+function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; }
+async function showOwner() {
+  $("loginBox").hidden = true;
+  $("ownerView").hidden = false;
+  if (!formStarted) {
+    formStarted = true;
+    try { await BookingForm.start({
+      endpoint: "/api/owner/bookings",
+      onDone(result) {
+        showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
+        closeForm();
+        $("callText").value = "";
+        loadLedger();
+      }
+    }); } catch (e) { formStarted = false; return; }  // 오류 내용은 화면 위쪽에 보여줘요
+  }
+  loadLedger();
+}
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/api/owner/login", { method: "POST", body: JSON.stringify({ password: $("password").value }) });
+    $("password").value = "";
+    $("loginStatus").hidden = true;
+    showOwner();
+  } catch (err) { showStatus($("loginStatus"), "err", err.message); }
+});
+$("logoutBtn").addEventListener("click", async () => { await api("/api/owner/logout", { method: "POST" }).catch(() => {}); showLogin(); });
+
+// ===== 음성으로 채우기 (아이폰 사파리·갤럭시 크롬: 버튼 한 번에 바로 듣기) =====
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+let listening = false;
+
+function setListening(on) {
+  listening = on;
+  $("micBtn").textContent = on ? "⏹ 다 말했어요" : "🎤 음성으로 채우기";
+  $("micBtn").classList.toggle("listening", on);
+  if (!on) $("interim").textContent = "";
+}
+
+if (!Recognition) {
+  $("micBtn").disabled = true;
+  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시는 크롬에서 열어 주세요.");
+} else {
+  rec = new Recognition();
+  rec.lang = "ko-KR";
+  rec.interimResults = true;  // 말하는 동안 미리보기
+  rec.continuous = true;      // 잠깐 쉬어도 계속 듣기
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) {
+        const ta = $("callText");
+        ta.value = (ta.value ? ta.value.trimEnd() + " " : "") + r[0].transcript.trim();
+      } else interim += r[0].transcript;
+    }
+    $("interim").textContent = interim;
+  };
+  rec.onerror = e => {
+    const msg = {
+      "not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
+      "service-not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
+      "no-speech": "목소리가 들리지 않았어요. 다시 눌러서 말해 주세요.",
+      "audio-capture": "마이크를 찾지 못했어요.",
+      "network": "인터넷 연결을 확인해 주세요."
+    }[e.error];
+    if (msg) showStatus($("voiceStatus"), "err", msg);
+  };
+  rec.onend = () => setListening(false);
+  $("micBtn").addEventListener("click", () => {
+    if (listening) { rec.stop(); return; }
+    $("voiceStatus").hidden = true;
+    try { rec.start(); setListening(true); }
+    catch (err) { setListening(false); }
+  });
+}
+
+// ===== 전화 예약 양식 =====
+function openForm() {
+  BookingForm.reset();
+  if (ownerDate) {
+    const day = BookingForm.getConfig().days.find(d => d.date === ownerDate);
+    if (day && !day.closed) BookingForm.fill({ date: ownerDate });
+  }
+  $("formBox").hidden = false;
+  $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function closeForm() { $("formBox").hidden = true; }
+$("openForm").addEventListener("click", openForm);
+$("closeForm").addEventListener("click", closeForm);
+
+// ===== 예약 장부 =====
+async function loadLedger() {
+  const cfg = BookingForm.getConfig();
+  if (!ownerDate && cfg) ownerDate = cfg.days[0].date;
+  try {
+    const data = await api("/api/owner/bookings?date=" + encodeURIComponent(ownerDate || ""));
+    ownerDate = data.date;
+    bookings = data.bookings;
+    counts = data.counts || {};
+    renderLedger();
+    renderSms();
+  } catch (e) { if (!$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
+}
+
+function tag(text, cls) { const s = document.createElement("span"); s.className = "tag " + (cls || ""); s.textContent = text; return s; }
+
+function renderLedger() {
+  const cfg = BookingForm.getConfig();
+  const day = cfg.days.find(d => d.date === ownerDate);
+  $("ledgerTitle").textContent = (day ? day.label : ownerDate) + " 예약";
+
+  const row = $("ownerDayRow"); row.innerHTML = "";
+  for (const d of cfg.days) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "day"; b.style.width = "64px";
+    b.setAttribute("aria-pressed", String(ownerDate === d.date));
+    const w = document.createElement("small"); w.textContent = d.closed ? "휴무" : `${d.weekday} · ${counts[d.date] || 0}건`;
+    const n = document.createElement("b"); n.textContent = d.day;
+    b.append(w, n);
+    b.addEventListener("click", () => { ownerDate = d.date; loadLedger(); });
+    row.append(b);
+  }
+
+  const live = bookings.filter(b => b.status === "booked");
+  const menuPrice = id => (cfg.menu.find(m => m.id === id) || { price: 0 }).price;
+  const sales = live.reduce((s, b) => s + menuPrice(b.menu), 0);
+  const stats = $("stats"); stats.innerHTML = "";
+  for (const [k, v] of [["예약", live.length + "건"], ["예상 매출", sales.toLocaleString("ko-KR") + "원"], ["전화 예약", live.filter(b => b.source === "phone").length + "건"]]) {
+    const s = document.createElement("span"); s.className = "stat"; s.textContent = k;
+    const bb = document.createElement("b"); bb.textContent = v; s.append(bb); stats.append(s);
+  }
+
+  const ledger = $("ledger"); ledger.innerHTML = "";
+  if (day && day.closed) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "휴무일이에요."; ledger.append(p); return; }
+  for (const d of cfg.designers) {
+    const h = document.createElement("h3"); h.textContent = d.name; ledger.append(h);
+    const mine = bookings.filter(b => b.designer === d.id);
+    if (!mine.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "예약 없음"; ledger.append(p); continue; }
+    for (const b of mine) ledger.append(card(b));
+  }
+}
+
+function confirmButton(label, confirmLabel, cls, action) {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn small " + cls; btn.textContent = label;
+  let armed = false;
+  btn.addEventListener("click", async () => {
+    if (!armed) { armed = true; btn.textContent = confirmLabel; return; }
+    btn.disabled = true;
+    await action();
+  });
+  return btn;
+}
+
+function card(b) {
+  const el = document.createElement("div");
+  el.className = "card" + (b.status === "canceled" ? " canceled" : "");
+  const top = document.createElement("div"); top.className = "card-top";
+  const t = document.createElement("span"); t.className = "t"; t.textContent = b.time_label;
+  const who = document.createElement("span"); who.className = "who"; who.textContent = b.name;
+  top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
+  if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
+  const meta = document.createElement("div"); meta.className = "meta";
+  meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.memo ? ` · 요청: ${b.memo}` : "");
+  const row = document.createElement("div"); row.className = "row";
+
+  const smsBtn = document.createElement("button");
+  smsBtn.type = "button"; smsBtn.className = "btn small ghost"; smsBtn.textContent = `보낸 문자 ${b.messages.length}`;
+  smsBtn.addEventListener("click", () => showSms(b.id));
+  row.append(smsBtn);
+
+  if (b.status === "booked") {
+    const remind = document.createElement("button");
+    remind.type = "button"; remind.className = "btn small ghost"; remind.textContent = "알림 문자 보내기";
+    remind.addEventListener("click", async () => {
+      try { await api(`/api/owner/bookings/${b.id}/remind`, { method: "POST" }); showStatus($("ownerStatus"), "ok", "알림 문자를 보냈어요."); smsFor = b.id; await loadLedger(); }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+    });
+    row.append(remind, confirmButton("예약 취소", "정말 취소할까요?", "danger", async () => {
+      try { await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" }); showStatus($("ownerStatus"), "ok", `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.`); smsFor = b.id; }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+  } else {
+    row.append(confirmButton("기록 삭제", "정말 삭제할까요?", "danger", async () => {
+      try { await api(`/api/owner/bookings/${b.id}`, { method: "DELETE" }); showStatus($("ownerStatus"), "ok", "기록을 삭제했어요."); }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+  }
+  el.append(top, meta, row);
+  return el;
+}
+
+function showSms(id) { smsFor = id; renderSms(); $("smsBox").scrollIntoView({ behavior: "smooth", block: "start" }); }
+$("closeSms").addEventListener("click", () => { smsFor = null; renderSms(); });
+function renderSms() {
+  const b = bookings.find(x => x.id === smsFor);
+  if (!b) { $("smsBox").hidden = true; return; }
+  $("smsBox").hidden = false;
+  const list = $("smsList"); list.innerHTML = "";
+  for (const m of b.messages) {
+    const ph = document.createElement("div"); ph.className = "phone";
+    const from = document.createElement("span"); from.className = "from";
+    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림" }[m.kind] || "문자") + (m.status === "practice" ? " · 연습(실제 발송 안 함)" : "");
+    const bub = document.createElement("div"); bub.className = "bubble"; bub.textContent = m.text;
+    const st = document.createElement("span"); st.className = "stamp"; st.textContent = m.sent_at.replace("T", " ").slice(0, 16);
+    ph.append(from, bub, st);
+    list.append(ph);
+  }
+}
+
+// ===== 시작 =====
+(async () => {
+  const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({ owner: false }));
+  if (me.owner) showOwner(); else showLogin();
+})();

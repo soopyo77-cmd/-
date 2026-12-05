@@ -197,6 +197,7 @@ const BookingForm = (() => {
       phone: $("custPhone").value,
       memo: $("custMemo").value.trim(),
       agree: $("agree").checked,
+      website: $("website") ? $("website").value : "",
     };
     try {
       const r = await fetch(opts.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS messages (
     sent_at     TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id);
+CREATE TABLE IF NOT EXISTS rate_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT    NOT NULL,   -- 'login_fail' / 'booking' / 'booking_phone'
+    key         TEXT    NOT NULL,   -- 누가 했는지 (IP나 번호를 알아볼 수 없게 바꾼 값)
+    at          INTEGER NOT NULL    -- 언제 (초)
+);
+CREATE INDEX IF NOT EXISTS idx_rate_events ON rate_events(kind, key, at);
 """
 
 SCHEMA_POSTGRES = [
@@ -65,6 +72,13 @@ SCHEMA_POSTGRES = [
         sent_at     TEXT    NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id)",
+    """CREATE TABLE IF NOT EXISTS rate_events (
+        id          BIGSERIAL PRIMARY KEY,
+        kind        TEXT    NOT NULL,
+        key         TEXT    NOT NULL,
+        at          BIGINT  NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_rate_events ON rate_events(kind, key, at)",
 ]
 
 # 예약 장부를 잠글 때 쓰는 번호 (아무 숫자나 괜찮아요, 늘 같은 숫자면 돼요)

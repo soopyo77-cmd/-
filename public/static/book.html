@@ -43,6 +43,9 @@
       <label class="field"><span>휴대폰 번호 (예약 문자를 받을 번호)</span><input id="custPhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678"></label>
       <label class="field"><span>요청사항 (선택)</span><textarea id="custMemo" maxlength="200" placeholder="예: 연장 원해요, 원하는 디자인 사진 있어요"></textarea></label>
       <label class="check"><input type="checkbox" id="agree"><span>예약 확인을 위해 이름과 휴대폰 번호를 수집하고, 예약 안내 문자를 받는 데 동의해요. (예약일로부터 3개월 뒤 파기)</span></label>
+      <a class="small-link" href="/privacy" target="_blank" rel="noopener">개인정보처리방침 보기</a>
+      <!-- 사람 눈에는 안 보이는 칸: 자동 프로그램(스팸)만 여기에 글자를 채워요 -->
+      <div class="hp" aria-hidden="true"><label>웹사이트<input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
     </section>
     <section class="step">
       <h2>예약 내용 확인</h2>
@@ -67,23 +70,6 @@
 </div>
 
 <script src="/static/booking-form.js"></script>
-<script>
-// 손님 화면: 공통 예약 양식(booking-form.js)을 '손님' 모드로 띄워요
-BookingForm.start({
-  endpoint: "/api/bookings",
-  onDone(result, phone) {
-    document.getElementById("doneTo").textContent = "받는 사람: " + phone;
-    document.getElementById("doneSms").textContent = result.sms;
-    document.getElementById("bookView").hidden = true;
-    document.getElementById("doneView").hidden = false;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-}).catch(() => {});  // 불러오기에 실패하면 화면 위쪽에 이유가 나와요
-document.getElementById("againBtn").addEventListener("click", () => {
-  BookingForm.reset();
-  document.getElementById("doneView").hidden = true;
-  document.getElementById("bookView").hidden = false;
-});
-</script>
+<script src="/static/book.js"></script>
 </body>
 </html>

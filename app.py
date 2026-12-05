@@ -4,6 +4,7 @@
 버셀에서는 api/index.py가 이 파일의 app을 불러와서 실행해요.
 """
 
+import hashlib
 import hmac
 import os
 import re
@@ -76,6 +77,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=ON_SERVER or os.environ.get("COOKIE_SECURE") == "1",  # 인터넷(HTTPS)에서는 보안 쿠키
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    MAX_CONTENT_LENGTH=32 * 1024,  # 너무 큰 요청은 받지 않아요
 )
 
 PHONE_RE = re.compile(r"^01[016789]\d{7,8}$")
@@ -84,6 +86,70 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 class BookingError(Exception):
     """손님에게 그대로 보여줄 수 있는 오류 문구."""
+    status = 400
+
+
+class TooManyRequests(BookingError):
+    """너무 자주 시도했을 때."""
+    status = 429
+
+
+# ===== 보안: 너무 자주 하는 시도 막기 =====
+LOGIN_MAX_FAILS = 5            # 같은 곳에서 비밀번호를 5번 틀리면
+LOGIN_LOCK_SECONDS = 15 * 60   # 15분 동안 로그인 막기
+LOGIN_GLOBAL_MAX_FAILS = 50    # 여러 곳에서 한꺼번에 시도해도 15분에 50번이 넘으면 막기
+BOOKING_MAX_PER_HOUR = 5       # 같은 곳에서 1시간에 예약 5번까지
+PHONE_MAX_PER_HOUR = 3         # 같은 번호로 1시간에 예약 3번까지
+PHONE_MAX_UPCOMING = 3         # 같은 번호로 앞으로 잡힌 예약은 3건까지
+RETENTION_DAYS = 90            # 예약일로부터 3개월이 지난 손님 정보는 지워요
+
+
+def client_key():
+    """요청한 사람을 구분하는 값. IP를 그대로 저장하지 않고, 알아볼 수 없게 바꿔서 써요."""
+    if ON_SERVER:
+        ip = request.headers.get("X-Real-IP") or request.headers.get("X-Forwarded-For", "").split(",")[0]
+    else:
+        ip = request.remote_addr or ""
+    return hashlib.sha256(f"{app.secret_key}|ip|{ip.strip()}".encode()).hexdigest()[:32]
+
+
+def phone_key(phone):
+    return hashlib.sha256(f"{app.secret_key}|phone|{phone}".encode()).hexdigest()[:32]
+
+
+def count_events(conn, kind, key, seconds):
+    since = int(time.time()) - seconds
+    if key is None:
+        row = conn.fetchone("SELECT COUNT(*) AS n FROM rate_events WHERE kind = ? AND at >= ?", (kind, since))
+    else:
+        row = conn.fetchone("SELECT COUNT(*) AS n FROM rate_events WHERE kind = ? AND key = ? AND at >= ?",
+                            (kind, key, since))
+    return int(row["n"]) if row else 0
+
+
+def add_event(conn, kind, key):
+    conn.execute("INSERT INTO rate_events (kind, key, at) VALUES (?, ?, ?)", (kind, key, int(time.time())))
+
+
+def purge_old_data(conn):
+    """보관 기간(예약일로부터 3개월)이 지난 손님 정보와 문자 기록, 하루 지난 시도 기록을 지워요."""
+    cutoff = (now_kst().date() - timedelta(days=RETENTION_DAYS)).isoformat()
+    old = conn.fetchone("SELECT COUNT(*) AS n FROM bookings WHERE date < ?", (cutoff,))
+    conn.execute("DELETE FROM messages WHERE booking_id IN (SELECT id FROM bookings WHERE date < ?)", (cutoff,))
+    conn.execute("DELETE FROM bookings WHERE date < ?", (cutoff,))
+    conn.execute("DELETE FROM rate_events WHERE at < ?", (int(time.time()) - 24 * 3600,))
+    return int(old["n"]) if old else 0
+
+
+_last_purge = 0.0
+
+
+def purge_if_due(conn):
+    """사장님이 장부를 열 때, 6시간에 한 번씩 오래된 정보를 정리해요 (매일 밤 자동 정리와 별도로 한 번 더)."""
+    global _last_purge
+    if time.time() - _last_purge > 6 * 3600:
+        purge_old_data(conn)
+        _last_purge = time.time()
 
 
 # ===== 날짜·시간 도우미 =====
@@ -176,6 +242,9 @@ def validate(data):
 
 
 def create_booking(data, source):
+    if source == "online" and str(data.get("website") or "").strip():
+        # 사람 눈에는 안 보이는 칸이에요. 여기에 뭔가 적혀 있으면 자동 프로그램(스팸)이에요
+        raise BookingError("예약하지 못했어요. 새로고침 후 다시 시도해 주세요.")
     b = validate(data)
     now = now_kst()
     if b["date"] == now.date().isoformat() and b["start"] <= now.hour * 60 + now.minute:
@@ -184,6 +253,21 @@ def create_booking(data, source):
     try:
         # 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약되게 장부를 잠가요
         conn.begin_locked()
+        if source == "online":
+            # 가짜 예약을 마구 넣는 걸 막아요 (사장님이 넣는 전화 예약은 제외)
+            who, pkey = client_key(), phone_key(b["phone"])
+            if count_events(conn, "booking", who, 3600) >= BOOKING_MAX_PER_HOUR:
+                conn.rollback()
+                raise TooManyRequests("짧은 시간에 예약을 너무 많이 하셨어요. 잠시 후 다시 시도하거나 가게로 연락 주세요.")
+            if count_events(conn, "booking_phone", pkey, 3600) >= PHONE_MAX_PER_HOUR:
+                conn.rollback()
+                raise TooManyRequests("같은 번호로 예약을 너무 자주 하셨어요. 잠시 후 다시 시도하거나 가게로 연락 주세요.")
+            upcoming = conn.fetchone(
+                "SELECT COUNT(*) AS n FROM bookings WHERE phone = ? AND status = 'booked' AND date >= ?",
+                (b["phone"], now.date().isoformat()))
+            if upcoming and int(upcoming["n"]) >= PHONE_MAX_UPCOMING:
+                conn.rollback()
+                raise TooManyRequests(f"같은 번호로 잡힌 예약이 이미 {PHONE_MAX_UPCOMING}건 있어요. 추가 예약은 가게로 연락 주세요.")
         designer = free_designer(busy_ranges(conn, b["date"]), b["designer"], b["start"], b["end"])
         if not designer:
             conn.rollback()
@@ -197,6 +281,9 @@ def create_booking(data, source):
         )
         text = sms.confirm_text(b)
         sms.send_sms(conn, b["id"], "confirm", b["phone"], text, now)
+        if source == "online":
+            add_event(conn, "booking", who)
+            add_event(conn, "booking_phone", pkey)
         conn.commit()
     finally:
         conn.close()
@@ -315,7 +402,7 @@ def api_create_booking():
     try:
         b, text = create_booking(request.get_json(silent=True) or {}, "online")
     except BookingError as e:
-        return jsonify(error=str(e)), 400
+        return jsonify(error=str(e)), e.status
     return jsonify(booking=booking_summary(b), sms=text), 201
 
 
@@ -336,10 +423,22 @@ def owner_page():
 
 @app.post("/api/owner/login")
 def api_login():
-    password = str((request.get_json(silent=True) or {}).get("password", ""))
-    if not hmac.compare_digest(password.encode(), OWNER_PASSWORD.encode()):
-        time.sleep(1)  # 비밀번호를 마구 넣어보는 걸 느리게 만들어요
-        return jsonify(error="비밀번호가 맞지 않아요."), 401
+    password = str((request.get_json(silent=True) or {}).get("password", ""))[:200]
+    who = client_key()
+    conn = database.connect()
+    try:
+        if (count_events(conn, "login_fail", who, LOGIN_LOCK_SECONDS) >= LOGIN_MAX_FAILS
+                or count_events(conn, "login_fail", None, LOGIN_LOCK_SECONDS) >= LOGIN_GLOBAL_MAX_FAILS):
+            return jsonify(error="비밀번호를 여러 번 틀려서 15분 동안 로그인할 수 없어요. 잠시 후 다시 시도해 주세요."), 429
+        if not hmac.compare_digest(password.encode(), OWNER_PASSWORD.encode()):
+            add_event(conn, "login_fail", who)
+            time.sleep(1)  # 비밀번호를 마구 넣어보는 걸 느리게 만들어요
+            left = max(0, LOGIN_MAX_FAILS - count_events(conn, "login_fail", who, LOGIN_LOCK_SECONDS))
+            msg = "비밀번호가 맞지 않아요." + (f" ({left}번 더 틀리면 15분 동안 잠겨요)" if left <= 2 else "")
+            return jsonify(error=msg), 401
+        conn.execute("DELETE FROM rate_events WHERE kind = 'login_fail' AND key = ?", (who,))
+    finally:
+        conn.close()
     session.clear()
     session["owner"] = True
     session.permanent = True
@@ -372,6 +471,7 @@ def api_owner_bookings():
     date = request.args.get("date") or now_kst().date().isoformat()
     conn = database.connect()
     try:
+        purge_if_due(conn)
         rows = conn.fetchall("SELECT * FROM bookings WHERE date = ? ORDER BY start", (date,))
         counts = {r["date"]: int(r["n"]) for r in conn.fetchall(
             "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? GROUP BY date",
@@ -387,7 +487,7 @@ def api_owner_create():
     try:
         b, text = create_booking(request.get_json(silent=True) or {}, "phone")
     except BookingError as e:
-        return jsonify(error=str(e)), 400
+        return jsonify(error=str(e)), e.status
     return jsonify(booking=booking_summary(b), sms=text), 201
 
 
@@ -463,6 +563,58 @@ def check_setup():
         problems = setup_problems()
         if problems:
             return jsonify(error="사이트 설정이 아직 끝나지 않았어요: " + " / ".join(problems), setup=problems), 503
+
+
+@app.get("/api/cron/purge")
+def api_cron_purge():
+    """매일 밤 버셀이 자동으로 불러서 보관 기간이 지난 손님 정보를 지워요.
+    버셀 환경 변수 CRON_SECRET 이 있으면, 그 값을 아는 버셀만 부를 수 있어요."""
+    secret = os.environ.get("CRON_SECRET")
+    if ON_SERVER and not secret:
+        return jsonify(error="CRON_SECRET이 설정되지 않았어요."), 403
+    if secret and not hmac.compare_digest(request.headers.get("Authorization", "").encode(), f"Bearer {secret}".encode()):
+        return jsonify(error="권한이 없어요."), 401
+    conn = database.connect()
+    try:
+        deleted = purge_old_data(conn)
+    finally:
+        conn.close()
+    return jsonify(ok=True, deleted_bookings=deleted)
+
+
+@app.get("/privacy")
+def privacy_page():
+    return send_from_directory(STATIC_DIR, "privacy.html")
+
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+                                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=()",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+}
+
+
+@app.after_request
+def add_security_headers(resp):
+    for k, v in SECURITY_HEADERS.items():
+        resp.headers.setdefault(k, v)
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.before_request
+def block_cross_site_requests():
+    """다른 사이트에서 몰래 우리 서버로 예약·취소·로그인 요청을 보내는 걸 막아요."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.path.startswith("/api/"):
+        origin = request.headers.get("Origin")
+        if origin and origin.split("://", 1)[-1].rstrip("/") != request.host:
+            return jsonify(error="허용되지 않은 요청이에요."), 403
 
 
 @app.get("/api/health")

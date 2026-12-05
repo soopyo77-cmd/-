@@ -296,3 +296,130 @@ def test_availability_all_matches_single_day(client):
     assert len(all_days) == len([x for x in am.open_days() if not x["closed"]])
     body = client.get("/api/availability-all?menu=gel_one&designer=any").get_data(as_text=True)
     assert "테스트" not in body and "010" not in body
+
+
+# ===================== 보안 검사 =====================
+
+def test_login_locks_after_5_wrong_passwords(client, monkeypatch):
+    """비밀번호를 5번 틀리면 15분 동안 맞는 비밀번호로도 로그인이 안 돼요."""
+    monkeypatch.setattr(client.app_module.time, "sleep", lambda s: None)
+    for _ in range(5):
+        assert client.post("/api/owner/login", json={"password": "wrong"}).status_code == 401
+    r = client.post("/api/owner/login", json={"password": "practice1234"})
+    assert r.status_code == 429 and "15분" in r.get_json()["error"]
+
+
+def test_successful_login_resets_fail_count(client, monkeypatch):
+    monkeypatch.setattr(client.app_module.time, "sleep", lambda s: None)
+    for _ in range(4):
+        client.post("/api/owner/login", json={"password": "wrong"})
+    assert login(client).status_code == 200
+    for _ in range(4):
+        assert client.post("/api/owner/login", json={"password": "wrong"}).status_code == 401
+
+
+def test_booking_spam_from_same_place_is_blocked(client):
+    """같은 곳에서 1시간에 6번째 예약은 막혀요 (번호가 달라도)."""
+    am = client.app_module
+    for i in range(5):
+        r = client.post("/api/bookings", json=booking(am, phone=f"0101234{1000 + i}", start=(10 + i) * 60))
+        assert r.status_code == 201, r.get_json()
+    r = client.post("/api/bookings", json=booking(am, phone="01099998888", start=16 * 60))
+    assert r.status_code == 429
+
+
+def test_same_phone_cannot_hog_slots(client):
+    """같은 번호로는 앞으로의 예약이 3건까지만 돼요."""
+    am = client.app_module
+    days = [d["date"] for d in am.open_days()[1:] if not d["closed"]]
+    for i in range(3):
+        assert client.post("/api/bookings", json=booking(am, date=days[i], start=11 * 60)).status_code == 201
+    r = client.post("/api/bookings", json=booking(am, date=days[3], start=11 * 60))
+    assert r.status_code == 429
+
+
+def test_owner_phone_bookings_are_not_rate_limited(client):
+    am = client.app_module
+    login(client)
+    days = [d["date"] for d in am.open_days()[1:] if not d["closed"]]
+    for i in range(6):
+        assert client.post("/api/owner/bookings", json=booking(am, date=days[i], start=11 * 60)).status_code == 201
+
+
+def test_hidden_spam_field_blocks_bots(client):
+    r = client.post("/api/bookings", json=booking(client.app_module, website="http://spam.example"))
+    assert r.status_code == 400
+    login(client)
+    assert client.get(f"/api/owner/bookings?date={open_day(client.app_module)}").get_json()["bookings"] == []
+
+
+def test_old_customer_data_is_deleted_after_3_months(client):
+    """예약일로부터 3개월이 지난 손님 정보와 문자 기록은 자동으로 지워져요."""
+    from datetime import timedelta
+    am = client.app_module
+    client.get("/api/config")  # 표가 만들어지도록 한 번 불러요
+    conn = am.database.connect()
+    old_date = (am.now_kst().date() - timedelta(days=91)).isoformat()
+    recent_date = (am.now_kst().date() - timedelta(days=30)).isoformat()
+    ids = []
+    for d in (old_date, recent_date):
+        ids.append(conn.insert(
+            'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at) '
+            "VALUES (?, 600, 640, 'suah', 'gel_one', '옛손님', '010-1111-2222', '', 'online', 'booked', 'x')", (d,)))
+        conn.execute("INSERT INTO messages (booking_id, kind, phone, text, status, sent_at) VALUES (?, 'confirm', '010-1111-2222', 't', 'practice', 'x')", (ids[-1],))
+    assert am.purge_old_data(conn) == 1
+    left = [r["date"] for r in conn.fetchall("SELECT date FROM bookings")]
+    msgs = conn.fetchall("SELECT booking_id FROM messages")
+    conn.close()
+    assert left == [recent_date] and [m["booking_id"] for m in msgs] == [ids[1]]
+
+
+def test_cron_purge_requires_secret_on_server(client, monkeypatch):
+    am = client.app_module
+    monkeypatch.setattr(am, "ON_SERVER", True)
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert client.get("/api/cron/purge").status_code == 403
+    monkeypatch.setenv("CRON_SECRET", "s3cret-value")
+    assert client.get("/api/cron/purge").status_code == 401
+    r = client.get("/api/cron/purge", headers={"Authorization": "Bearer s3cret-value"})
+    assert r.status_code == 200 and r.get_json()["ok"]
+
+
+def test_security_headers_are_sent(client):
+    for path in ("/", "/book", "/api/config"):
+        h = client.get(path).headers
+        assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+        assert "script-src 'self';" in h["Content-Security-Policy"]
+        assert h["X-Content-Type-Options"] == "nosniff"
+        assert h["X-Frame-Options"] == "DENY"
+
+
+def test_requests_from_other_sites_are_blocked(client):
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am), headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+    r = client.post("/api/owner/login", json={"password": "practice1234"}, headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+    assert client.post("/api/bookings", json=booking(am), headers={"Origin": "http://localhost"}).status_code == 201
+
+
+def test_logs_do_not_contain_customer_phone(client, capsys):
+    client.post("/api/bookings", json=booking(client.app_module, phone="010-5555-4321"))
+    out = capsys.readouterr().out
+    assert "5555" not in out and "010-****-4321" in out
+
+
+def test_privacy_page_and_too_big_requests(client):
+    assert "개인정보처리방침" in client.get("/privacy").get_data(as_text=True)
+    r = client.post("/api/bookings", data="x" * 40000, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_pages_have_no_inline_scripts():
+    """화면 파일 안에 직접 쓴 스크립트가 없어야 엄격한 보안 규칙(script-src 'self')이 동작해요."""
+    import pathlib
+    import re
+    for page in pathlib.Path(__file__).resolve().parent.parent.joinpath("public/static").glob("*.html"):
+        html = page.read_text()
+        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), page.name
+        assert not re.search(r"\son[a-z]+=", html), page.name

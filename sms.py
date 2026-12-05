@@ -54,6 +54,12 @@ def remind_text(b):
     )
 
 
+def mask_phone(phone):
+    """010-1234-5678 → 010-****-5678"""
+    parts = str(phone).split("-")
+    return f"{parts[0]}-****-{parts[-1]}" if len(parts) == 3 else "***"
+
+
 def send_sms(conn, booking_id, kind, phone, text, now):
     """문자를 보내고 기록을 남겨요. 지금은 연습 모드라 기록만 해요."""
     status = "practice"
@@ -61,5 +67,6 @@ def send_sms(conn, booking_id, kind, phone, text, now):
         "INSERT INTO messages (booking_id, kind, phone, text, status, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
         (booking_id, kind, phone, text, status, now.isoformat(timespec="seconds")),
     )
-    print(f"[문자 연습] → {phone}\n{text}\n", flush=True)
+    # 서버 기록(로그)에는 번호를 가리고 문자 내용은 남기지 않아요 (개인정보 보호)
+    print(f"[문자 연습] {kind} → {mask_phone(phone)}", flush=True)
     return status
