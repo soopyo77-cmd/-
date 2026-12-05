@@ -11,8 +11,9 @@ SHOP = {
     "booking_days": 14,      # 오늘부터 며칠 뒤까지 예약 받을지
     # ---- 첫 화면(소개 페이지)에 보이는 정보 ----
     "event": "이달의 아트 4.9 · 5.9 · 6.9 진행 중 ✨ 정액권 회원은 속눈썹 차감가 적용",  # ✏️ 이벤트 한 줄
-    "instagram": "",         # ✏️ 인스타그램 아이디 (예: "tnl_nail"). 비어 있으면 인스타그램 첫 화면으로 가요
-    "map_url": "",           # 지도 주소를 따로 넣고 싶을 때만 (비어 있으면 네이버 지도에서 가게 이름으로 찾아요)
+    "instagram": "tanry_dongtan_lake",  # 가게 인스타그램 아이디 ('디자인 보러가기', 메뉴별 '사진 보기'가 여기로 가요)
+    # 네이버 지도 가게 페이지 ('지도 보기' 버튼)
+    "map_url": "https://map.naver.com/p/entry/place/1217475958?lng=127.1072915&lat=37.1665438&placePath=%2Fhome&entry=plt&searchType=place&c=15.00,0,0,0,dh",
 }
 
 # 가격(price)은 비회원가, member_price는 정액권 차감가, min은 시술 시간(분)이에요.

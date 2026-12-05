@@ -247,3 +247,9 @@ def test_today_times_from_morning(client, monkeypatch):
         assert r.status_code == 201
     times = [t["start"] for t in client.get("/api/today").get_json()["times"]]
     assert 10 * 60 not in times and 11 * 60 in times
+
+
+def test_real_shop_links(client):
+    shop = client.get("/api/config").get_json()["shop"]
+    assert shop["instagram_url"] == "https://www.instagram.com/tanry_dongtan_lake/"
+    assert shop["map_url"].startswith("https://map.naver.com/p/entry/place/1217475958")
