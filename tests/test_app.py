@@ -674,3 +674,12 @@ def test_menu_photo_links(client):
     assert menu["lash_personal"] == "https://www.instagram.com/p/DgGpFkthEHP/"
     for no_photo in ("pedi", "handcare", "footcare", "foot", "wax_face"):
         assert menu[no_photo] == ""
+
+
+def test_kakao_channel_link(client, monkeypatch):
+    m = client.app_module
+    assert client.get("/api/config").get_json()["shop"]["kakao_url"] == ""  # 비워두면 버튼 숨김
+    monkeypatch.setitem(m.SHOP, "kakao_channel", "https://pf.kakao.com/_abc")
+    assert client.get("/api/config").get_json()["shop"]["kakao_url"] == "https://pf.kakao.com/_abc"
+    monkeypatch.setitem(m.SHOP, "kakao_channel", "https://evil.example/")
+    assert client.get("/api/config").get_json()["shop"]["kakao_url"] == ""

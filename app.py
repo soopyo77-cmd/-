@@ -348,6 +348,7 @@ def shop_public_info():
         "instagram_handle": handle,
         "map_url": map_url,
         "map_url_mobile": SHOP.get("map_url_mobile") or map_url,
+        "kakao_url": kakao if (kakao := (SHOP.get("kakao_channel") or "").strip()).startswith("https://pf.kakao.com/") else "",
     }
 
 

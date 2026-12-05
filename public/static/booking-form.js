@@ -268,6 +268,9 @@ const BookingForm = (() => {
       throw new Error("config load failed: " + r.status);
     }
     config = data;
+    // 오른쪽 위 카카오톡 채널 버튼 (손님 예약 화면에만 있어요)
+    const kakao = $("kakaoBtn"), ku = data.shop && data.shop.kakao_url;
+    if (kakao && ku && ku.startsWith("https://pf.kakao.com/")) { kakao.href = ku; kakao.hidden = false; }
     // 첫 화면의 '오늘 예약 가능한 시간'을 누르고 왔으면 그 날짜를 미리 골라둬요 (/book?date=2026-12-05)
     const params = new URLSearchParams(location.search);
     const wantDate = params.get("date");

@@ -34,6 +34,8 @@ function render(bookings) {
 // 가게 전화번호
 fetch("/api/config").then(r => r.ok ? r.json() : null).then(d => {
   if (d && d.shop && d.shop.phone) $("callBtn").href = "tel:" + d.shop.phone.replace(/[^0-9+]/g, "");
+  const ku = d && d.shop && d.shop.kakao_url;
+  if (ku && ku.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = ku; $("kakaoBtn").hidden = false; }
 }).catch(() => {});
 
 // 1) 확인 링크로 들어온 경우
