@@ -26,17 +26,31 @@ def won(n):
     return f"{n:,}원"
 
 
+def my_link_line(b):
+    """손님만의 예약 확인 링크 한 줄 (예전 예약처럼 링크가 없으면 빈 줄)."""
+    return f"예약 내역 확인하기 👉🏻 {SHOP['site_url']}/my/{b['token']}" if b.get("token") else ""
+
+
+# 아래 문장은 카카오 알림톡 템플릿(심사용)과 똑같이 맞춰 두었어요.
+# 글자를 바꾸면 카카오에 템플릿을 다시 심사받아야 해요.
 def confirm_text(b):
     menu = menu_of(b["menu"])
-    return (
-        f"[{SHOP['name']}] {b['name']} 고객님, 예약이 확정되었어요.\n\n"
-        f"📅 {date_label(b['date'])} {time_label(b['start'])}\n"
-        f"💅 {menu['name']} ({designer_of(b['designer'])['name']})\n"
-        f"💳 {price_text(menu)}\n"
-        f"📍 {SHOP['address']}\n\n"
-        + (f"🔖 예약번호: {b['code']}\n내 예약 확인: {SHOP['site_url']}/my/{b['token']}\n\n" if b.get("token") else "")
-        + f"변경·취소는 {SHOP['phone']}로 연락 주세요."
-    )
+    lines = [
+        f"[{SHOP['name']}] 예약 확정 안내",
+        "",
+        f"{b['name']} 고객님, 예약이 확정되었습니다.",
+        "",
+        f"▶ 일시: {date_label(b['date'])} {time_label(b['start'])}",
+        f"▶ 시술: {menu['name']} ({designer_of(b['designer'])['name']})",
+        f"▶ 금액: {price_text(menu)}",
+    ]
+    if b.get("code"):
+        lines.append(f"▶ 예약번호: {b['code']}")
+    lines += [f"▶ 주소: {SHOP['address']}", ""]
+    if b.get("token"):
+        lines.append(my_link_line(b))
+    lines.append(f"변경·취소 문의: {SHOP['phone']}")
+    return "\n".join(lines)
 
 
 def cancel_text(b):
@@ -48,11 +62,15 @@ def cancel_text(b):
 
 
 def remind_text(b):
-    return (
-        f"[{SHOP['name']}] {b['name']} 고객님, "
-        f"{date_label(b['date'])} {time_label(b['start'])} {menu_of(b['menu'])['name']} 예약이 있어요.\n"
-        f"📍 {SHOP['address']}\n늦으시면 {SHOP['phone']}로 꼭 알려 주세요. 😊"
-    )
+    lines = [
+        f"[{SHOP['name']}] 방문 안내",
+        "",
+        f"{b['name']} 고객님, {date_label(b['date'])} {time_label(b['start'])} {menu_of(b['menu'])['name']} 예약이 있습니다.",
+        "늦지 않게 방문 부탁드립니다.",
+    ]
+    if b.get("token"):
+        lines += ["", my_link_line(b)]
+    return "\n".join(lines)
 
 
 def mask_phone(phone):

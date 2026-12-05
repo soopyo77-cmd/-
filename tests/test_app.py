@@ -64,7 +64,7 @@ def login(client):
 def test_customer_can_book_and_gets_sms(client):
     r = client.post("/api/bookings", json=booking(client.app_module))
     assert r.status_code == 201
-    assert "예약이 확정되었어요" in r.get_json()["sms"]
+    assert "예약이 확정되었습니다." in r.get_json()["sms"]
 
 
 def test_same_time_same_designer_is_rejected(client):
@@ -525,3 +525,30 @@ def test_owner_month_counts(client):
     data = client.get(f"/api/owner/month?month={d[:7]}").get_json()
     assert data["counts"][d] == 2 and data["today"] == am.now_kst().date().isoformat()
     assert client.get("/api/owner/month?month=bad").status_code == 400
+
+
+
+def test_message_templates_match_kakao_drafts(client):
+    """알림톡 심사용 문장과 똑같이 나가는지 확인해요."""
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am, name="홍길동", start=14 * 60)).get_json()
+    code, token = r["booking"]["code"], r["booking"]["my_url"].split("/")[-1]
+    d = am.sms.date_label(open_day(am))
+    assert r["sms"] == (
+        "[티앤리 동탄호수점] 예약 확정 안내\n\n"
+        "홍길동 고객님, 예약이 확정되었습니다.\n\n"
+        f"▶ 일시: {d} 오후 2:00\n"
+        "▶ 시술: 젤네일 원컬러 (원장 수아)\n"
+        "▶ 금액: 40,000원\n"
+        f"▶ 예약번호: {code}\n"
+        "▶ 주소: 경기 화성시 동탄구 동탄순환대로 127-9 우성애비뉴타워 3층 310호\n\n"
+        f"예약 내역 확인하기 👉🏻 https://tnl-booking.vercel.app/my/{token}\n"
+        "변경·취소 문의: 0507-1480-1136")
+    login(client)
+    b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
+    text = client.post(f"/api/owner/bookings/{b['id']}/remind").get_json()["sms"]
+    assert text == (
+        "[티앤리 동탄호수점] 방문 안내\n\n"
+        f"홍길동 고객님, {d} 오후 2:00 젤네일 원컬러 예약이 있습니다.\n"
+        "늦지 않게 방문 부탁드립니다.\n\n"
+        f"예약 내역 확인하기 👉🏻 https://tnl-booking.vercel.app/my/{token}")
