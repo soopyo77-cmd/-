@@ -32,7 +32,7 @@ fetch("/api/today", { cache: "no-store" }).then(async r => {
     const el = document.createElement(t.available ? "a" : "span");
     el.className = "chip" + (t.available ? "" : " off");
     el.textContent = t.label;
-    if (t.available) el.href = "/book?date=" + encodeURIComponent(data.date);
+    if (t.available) el.href = "/book?" + new URLSearchParams({ date: data.date, time: t.start });
     else el.setAttribute("aria-label", t.label + " 예약 불가");
     box.append(el);
   }

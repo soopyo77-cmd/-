@@ -7,6 +7,7 @@ const BookingForm = (() => {
   let times = [];
   let opts = {};
   let timesRequest = 0;
+  let wantStart = null;  // 첫 화면에서 누르고 온 시간 (시술을 고르면 자동으로 선택돼요)
 
   const won = n => n.toLocaleString("ko-KR") + "원";
   const priceText = m => won(m.price) + (m.price_from ? "~" : "");
@@ -17,6 +18,10 @@ const BookingForm = (() => {
   };
   const menuOf = id => config.menu.find(m => m.id === id);
   const dayOf = date => config.days.find(d => d.date === date);
+  const timeLabel = min => {
+    const h = Math.floor(min / 60), m = min % 60;
+    return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`;
+  };
 
   function formatPhone(v) {
     const d = String(v).replace(/\D/g, "").slice(0, 11);
@@ -55,6 +60,10 @@ const BookingForm = (() => {
     if (pick.start !== null && entry && !times.some(t => t.start === pick.start && t.available)) {
       if (opts.onStartUnavailable) opts.onStartUnavailable(pick.start);
       pick.start = null;
+    }
+    // 첫 화면에서 고른 시간이 이 시술로도 비어 있으면 바로 선택해 둬요
+    if (pick.start === null && wantStart !== null && times.some(t => t.start === wantStart && t.available)) {
+      pick.start = wantStart;
     }
   }
 
@@ -129,7 +138,7 @@ const BookingForm = (() => {
       const w = document.createElement("small"); w.textContent = d.closed ? "휴무" : d.weekday;
       const n = document.createElement("b"); n.textContent = d.day;
       b.append(w, n);
-      b.addEventListener("click", () => { pick.date = d.date; pick.start = null; loadTimes(); });  // 기억해둔 시간으로 바로 보여줘요
+      b.addEventListener("click", () => { if (pick.date !== d.date) wantStart = null; pick.date = d.date; pick.start = null; loadTimes(); });  // 기억해둔 시간으로 바로 보여줘요
       dr.append(b);
     }
     dr.scrollLeft = keepScroll;
@@ -137,7 +146,9 @@ const BookingForm = (() => {
 
     const tg = $("timeGrid"); tg.innerHTML = "";
     if (!pick.menu || !pick.designer || !pick.date) {
-      $("timeHint").textContent = "시술과 날짜를 먼저 골라 주세요.";
+      $("timeHint").textContent = wantStart !== null && pick.date
+        ? `시술을 고르면 선택하신 ${timeLabel(wantStart)}이 바로 선택돼요.`
+        : "시술과 날짜를 먼저 골라 주세요.";
     } else if (loading && !times.length) {
       $("timeHint").textContent = "예약 가능한 시간을 불러오는 중이에요…";
     } else {
@@ -148,16 +159,18 @@ const BookingForm = (() => {
         b.textContent = t.label;
         b.disabled = !t.available;
         b.setAttribute("aria-pressed", String(pick.start === t.start));
-        b.addEventListener("click", () => { pick.start = t.start; render(); });
+        b.addEventListener("click", () => { pick.start = t.start; wantStart = null; render(); });
         tg.append(b);
       }
       const any = times.some(t => t.available);
-      $("timeHint").textContent = any
+      const missed = wantStart !== null && pick.start === null && times.length
+        ? `선택하신 ${timeLabel(wantStart)}은 이 시술로는 예약이 어려워요. 다른 시간을 골라 주세요. ` : "";
+      $("timeHint").textContent = missed + (any
         ? `줄이 그어진 시간은 이미 예약이 있거나, ${durationText(menuOf(pick.menu).min)} 시술이 영업시간 안에 끝나지 않는 시간이에요.`
-        : "이 날은 예약 가능한 시간이 없어요. 다른 날짜를 골라 주세요.";
+        : "이 날은 예약 가능한 시간이 없어요. 다른 날짜를 골라 주세요.");
     }
     const chosen = times.find(t => t.start === pick.start);
-    $("pickTime").textContent = chosen ? chosen.label : "";
+    $("pickTime").textContent = chosen ? chosen.label : (wantStart !== null && !pick.menu ? timeLabel(wantStart) : "");
     renderSummary();
   }
 
@@ -206,7 +219,7 @@ const BookingForm = (() => {
   }
 
   function reset() {
-    pick.menu = pick.date = null; pick.designer = "any"; pick.start = null;
+    pick.menu = pick.date = null; pick.designer = "any"; pick.start = null; wantStart = null;
     times = [];
     for (const id of ["custName", "custPhone", "custMemo"]) $(id).value = "";
     $("agree").checked = !!opts.agreeChecked;  // 사장님 화면은 처음부터 체크
@@ -254,9 +267,15 @@ const BookingForm = (() => {
     }
     config = data;
     // 첫 화면의 '오늘 예약 가능한 시간'을 누르고 왔으면 그 날짜를 미리 골라둬요 (/book?date=2026-12-05)
-    const wantDate = new URLSearchParams(location.search).get("date");
+    const params = new URLSearchParams(location.search);
+    const wantDate = params.get("date");
     const day = wantDate && config.days.find(d => d.date === wantDate && !d.closed);
-    if (day) pick.date = day.date;
+    if (day) {
+      pick.date = day.date;
+      // 시간도 골라 왔으면 기억해둬요 (/book?date=2026-12-05&time=840 → 오후 2:00)
+      const t = Number(params.get("time"));
+      if (params.get("time") && Number.isInteger(t) && t >= 0 && t < 24 * 60 && t % 30 === 0) wantStart = t;
+    }
     $("custPhone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); renderSummary(); });
     $("custName").addEventListener("input", renderSummary);
     $("agree").addEventListener("change", renderSummary);
