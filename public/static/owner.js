@@ -17,9 +17,14 @@ async function api(path, options = {}) {
 }
 
 // ===== 로그인 =====
-function showLogin() { $("loginBox").hidden = false; $("ownerView").hidden = true; $("logoutBtn").hidden = true; }
+function showLogin() {
+  $("loginBox").hidden = false; $("loginLogo").hidden = false; $("topBar").hidden = true;
+  $("ownerView").hidden = true; $("logoutBtn").hidden = true;
+}
 async function showOwner() {
   $("loginBox").hidden = true;
+  $("loginLogo").hidden = true;
+  $("topBar").hidden = false;
   $("ownerView").hidden = false;
   $("logoutBtn").hidden = false;
   if (!formStarted) {

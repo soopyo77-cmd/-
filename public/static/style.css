@@ -261,3 +261,7 @@ body > .wrap { position: relative; }
 .branch-name { font-family: var(--round); font-weight: 800; font-size: 1.1rem; }
 .branch-btn { flex: 0 0 auto; min-width: 104px; text-align: center; text-decoration: none; padding: 10px 16px; }
 .branch-btn.soon { background: transparent; border-color: var(--line); color: var(--muted); cursor: default; font-weight: 500; }
+
+/* 사장님 로그인 화면 로고 */
+.login-logo { padding: 48px 0 20px; }
+.login-logo[hidden], .top-bar[hidden] { display: none; }
