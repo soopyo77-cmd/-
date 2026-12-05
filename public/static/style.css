@@ -224,3 +224,11 @@ dl.info a { color: inherit; }
 .top-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .top-bar .brand { min-width: 0; }
 .top-bar .btn { flex: 0 0 auto; margin-top: 4px; }
+
+/* AI 확인창 */
+.ai-dialog { width: min(440px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  background: var(--paper); color: var(--fg); display: none; flex-direction: column; gap: 14px; }
+.ai-dialog[open] { display: flex; }
+.ai-dialog::backdrop { background: rgba(20, 12, 24, 0.45); }
+.ai-dialog h2 { margin: 0; font-family: var(--round); font-size: 1.1rem; }
+.ai-dialog .summary { font-size: 1rem; gap: 8px 14px; }

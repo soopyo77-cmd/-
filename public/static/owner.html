@@ -49,7 +49,7 @@
     <!-- 전화 예약: 음성 -->
     <section class="step" id="voiceBox">
       <h2>📞 전화 예약 음성 입력</h2>
-      <p class="hint">버튼을 누르고 통화 내용을 말하세요. 말한 내용이 아래 칸에 글자로 들어가요.</p>
+      <p class="hint">🎤 버튼을 누르고 말하거나, 통화 내용을 붙여넣으세요. 그다음 [AI 자동 채우기]를 누르면 AI가 예약 내용을 찾아서 확인창을 띄워줘요.</p>
       <button class="btn" id="micBtn" type="button">🎤 음성으로 채우기</button>
       <p class="interim" id="interim" aria-live="polite"></p>
       <label class="field"><span>통화 내용</span>
@@ -57,8 +57,7 @@
       </label>
       <div class="row-btns">
         <button class="btn ghost" id="openForm" type="button">📞 전화 예약 입력하기</button>
-        <!-- AI 자동 채우기: 지금은 숨겨둠. 쓰려면 owner.js의 SHOW_AI_BUTTON을 true로 -->
-        <button class="btn" id="autoBtn" type="button" disabled hidden>✨ AI 자동 채우기</button>
+        <button class="btn" id="autoBtn" type="button" disabled>✨ AI 자동 채우기</button>
       </div>
       <div class="status" id="voiceStatus" hidden></div>
     </section>
@@ -116,6 +115,18 @@
     </section>
   </div>
 </div>
+
+<!-- AI가 찾은 예약 확인창 -->
+<dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiDialogTitle">
+  <h2 id="aiDialogTitle">✨ 이 예약을 잡을까요?</h2>
+  <dl class="summary" id="aiSummary"></dl>
+  <label class="check"><input type="checkbox" id="aiAgree"><span>전화로 손님에게 이름·번호 수집과 예약 문자 수신 동의를 받았어요.</span></label>
+  <div class="status" id="aiDialogStatus" hidden></div>
+  <div class="row-btns">
+    <button class="btn ghost" id="aiFix" type="button">고치기</button>
+    <button class="btn" id="aiConfirm" type="button" disabled>예약 잡기</button>
+  </div>
+</dialog>
 
 <script src="/static/booking-form.js"></script>
 <script src="/static/owner.js"></script>

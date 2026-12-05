@@ -116,13 +116,11 @@ $("openForm").addEventListener("click", openForm);
 // ===== AI로 자동 채우기 (통화 내용 → 예약 칸) =====
 let aiStartTaken = null;  // AI가 고른 시간이 이미 찼으면 여기에 남아요
 
-const SHOW_AI_BUTTON = false;  // AI 자동 채우기 버튼 보이기 (나중에 쓸 때 true로 바꾸고, 버셀에 ANTHROPIC_API_KEY 넣기)
+let aiFields = null;      // 확인창에 띄운 예약 내용
 
 async function refreshAi() {
-  if (!SHOW_AI_BUTTON) return;
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({}));
   const btn = $("autoBtn");
-  btn.hidden = false;
   btn.disabled = !me.ai;
   btn.textContent = "✨ AI 자동 채우기";
   btn.title = me.ai ? "통화 내용을 읽고 예약 칸을 채워요" : "버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요";
@@ -147,15 +145,22 @@ $("autoBtn").addEventListener("click", async () => {
     const r = await api("/api/owner/parse", { method: "POST", body: JSON.stringify({ text }) });
     const f = r.fields || {};
     BookingForm.reset();
-    $("formBox").hidden = false;
     aiStartTaken = null;
-    await BookingForm.fill(f);
+    await BookingForm.fill(f, true);  // 빈 시간인지 서버에 새로 확인해요
     $("agree").checked = false;  // 동의는 사장님이 손님께 받고 직접 체크
+    const missing = r.missing || [];
+    if (!missing.length && aiStartTaken === null) {
+      status.hidden = true;
+      openAiDialog(f);  // 다 찾았으면 확인창
+      return;
+    }
+    // 빠진 칸이 있거나 시간이 찼으면 예약 칸을 펼쳐서 직접 고르게 해요
     const notes = [];
-    if (r.missing && r.missing.length) notes.push(`통화에서 못 찾은 칸: ${r.missing.join(", ")} — 직접 골라 주세요.`);
+    if (missing.length) notes.push(`통화에서 못 찾은 칸: ${missing.join(", ")} — 직접 골라 주세요.`);
     if (aiStartTaken !== null) notes.push(`${hhmmLabel(aiStartTaken)}은 이미 예약이 있거나 시술이 영업시간 안에 안 끝나서 비워뒀어요.`);
-    notes.push("내용이 맞는지 확인하고, 동의 체크 후 [예약하기]를 눌러 주세요.");
-    showStatus(status, (r.missing && r.missing.length) || aiStartTaken !== null ? "info" : "ok", "✨ AI가 예약 칸을 채웠어요. " + notes.join(" "));
+    notes.push("나머지 칸은 채워뒀어요. 확인 후 동의 체크하고 [예약하기]를 눌러 주세요.");
+    showStatus(status, "info", "✨ " + notes.join(" "));
+    $("formBox").hidden = false;
     $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
     showStatus(status, "err", err.message);
@@ -165,6 +170,66 @@ $("autoBtn").addEventListener("click", async () => {
   }
 });
 $("closeForm").addEventListener("click", closeForm);
+
+// ----- AI 확인창 -----
+function openAiDialog(f) {
+  aiFields = f;
+  const cfg = BookingForm.getConfig();
+  const menu = cfg.menu.find(m => m.id === f.menu);
+  const designer = f.designer === "any" ? "상관없음 (빈 선생님 자동 배정)" : (cfg.designers.find(d => d.id === f.designer) || {}).name;
+  const day = cfg.days.find(d => d.date === f.date);
+  const rows = [
+    ["손님", `${f.name} (${f.phone})`],
+    ["시술", `${menu.name} (${menu.min}분)`],
+    ["선생님", designer],
+    ["일시", `${day ? day.label : f.date} ${hhmmLabel(f.start)}`],
+  ];
+  if (f.memo) rows.push(["요청", f.memo]);
+  const dl = $("aiSummary");
+  dl.replaceChildren();
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    dl.append(dt, dd);
+  }
+  $("aiAgree").checked = false;
+  $("aiConfirm").disabled = true;
+  $("aiDialogStatus").hidden = true;
+  $("aiDialog").showModal();
+}
+
+function fixAiBooking(message) {
+  $("aiDialog").close();
+  $("formBox").hidden = false;  // 예약 칸에는 AI가 찾은 내용이 이미 들어 있어요
+  if (message) showStatus($("voiceStatus"), "info", message);
+  $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("aiAgree").addEventListener("change", () => { $("aiConfirm").disabled = !$("aiAgree").checked; });
+$("aiFix").addEventListener("click", () => fixAiBooking("예약 칸에서 고친 뒤, 동의 체크하고 [예약하기]를 눌러 주세요."));
+$("aiDialog").addEventListener("cancel", () => { aiFields = null; });  // Esc로 닫기
+$("aiConfirm").addEventListener("click", async () => {
+  if (!aiFields || !$("aiAgree").checked) return;
+  const btn = $("aiConfirm");
+  btn.disabled = true;
+  btn.textContent = "저장 중…";
+  try {
+    const result = await api("/api/owner/bookings", { method: "POST", body: JSON.stringify({ ...aiFields, agree: true }) });
+    $("aiDialog").close();
+    aiFields = null;
+    BookingForm.reset();
+    closeForm();
+    $("callText").value = "";
+    showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
+    showStatus($("voiceStatus"), "ok", `✨ ${result.booking.date_label} ${result.booking.time_label} 예약을 잡았어요.`);
+    loadLedger();
+  } catch (err) {
+    showStatus($("aiDialogStatus"), "err", err.message + " [고치기]를 눌러 직접 바꿔 주세요.");
+  } finally {
+    btn.textContent = "예약 잡기";
+    btn.disabled = !$("aiAgree").checked;
+  }
+});
 
 // ===== 예약 장부 =====
 // ===== 달력 (한 달 전체) =====

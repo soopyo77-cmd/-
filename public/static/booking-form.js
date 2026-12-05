@@ -224,7 +224,7 @@ const BookingForm = (() => {
   }
 
   // 사장님 화면에서 AI·음성으로 칸을 채울 때 써요 (3단계)
-  function fill(values) {
+  function fill(values, force) {  // force: 빈 시간을 서버에 새로 물어봐요
     if (values.menu !== undefined) pick.menu = values.menu;
     if (values.designer !== undefined) pick.designer = values.designer;
     if (values.date !== undefined) pick.date = values.date;
@@ -232,7 +232,7 @@ const BookingForm = (() => {
     if (values.name !== undefined) $("custName").value = values.name;
     if (values.phone !== undefined) $("custPhone").value = formatPhone(values.phone);
     if (values.memo !== undefined) $("custMemo").value = values.memo;
-    return loadTimes();
+    return loadTimes(force);
   }
 
   // 서버가 대답하지 않을 때 화면 맨 위에 이유를 보여줘요 (빈 화면만 나오지 않게)
