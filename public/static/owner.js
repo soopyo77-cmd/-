@@ -26,6 +26,7 @@ async function showOwner() {
     formStarted = true;
     try { await BookingForm.start({
       endpoint: "/api/owner/bookings",
+      onStartUnavailable(start) { aiStartTaken = start; },
       onDone(result) {
         showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
         closeForm();
@@ -36,6 +37,7 @@ async function showOwner() {
   }
   loadLedger();
   startWatching();
+  refreshAi();
 }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -110,6 +112,54 @@ function openForm() {
 }
 function closeForm() { $("formBox").hidden = true; }
 $("openForm").addEventListener("click", openForm);
+
+// ===== AI로 자동 채우기 (통화 내용 → 예약 칸) =====
+let aiStartTaken = null;  // AI가 고른 시간이 이미 찼으면 여기에 남아요
+
+async function refreshAi() {
+  const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({}));
+  const btn = $("autoBtn");
+  btn.disabled = !me.ai;
+  btn.textContent = "✨ AI 자동 채우기";
+  btn.title = me.ai ? "통화 내용을 읽고 예약 칸을 채워요" : "버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요";
+  if (!me.ai) showStatus($("voiceStatus"), "info", "AI 자동 채우기는 아직 꺼져 있어요. (버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요)");
+}
+
+function hhmmLabel(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`;
+}
+
+$("autoBtn").addEventListener("click", async () => {
+  const text = $("callText").value.trim();
+  const status = $("voiceStatus");
+  if (!text) { showStatus(status, "err", "통화 내용을 먼저 붙여넣거나 🎤로 말해 주세요."); $("callText").focus(); return; }
+  if (listening && rec) rec.stop();
+  const btn = $("autoBtn");
+  btn.disabled = true;
+  btn.textContent = "AI가 읽는 중…";
+  showStatus(status, "info", "AI가 통화 내용을 읽고 있어요. 몇 초 걸려요.");
+  try {
+    const r = await api("/api/owner/parse", { method: "POST", body: JSON.stringify({ text }) });
+    const f = r.fields || {};
+    BookingForm.reset();
+    $("formBox").hidden = false;
+    aiStartTaken = null;
+    await BookingForm.fill(f);
+    $("agree").checked = false;  // 동의는 사장님이 손님께 받고 직접 체크
+    const notes = [];
+    if (r.missing && r.missing.length) notes.push(`통화에서 못 찾은 칸: ${r.missing.join(", ")} — 직접 골라 주세요.`);
+    if (aiStartTaken !== null) notes.push(`${hhmmLabel(aiStartTaken)}은 이미 예약이 있거나 시술이 영업시간 안에 안 끝나서 비워뒀어요.`);
+    notes.push("내용이 맞는지 확인하고, 동의 체크 후 [예약하기]를 눌러 주세요.");
+    showStatus(status, (r.missing && r.missing.length) || aiStartTaken !== null ? "info" : "ok", "✨ AI가 예약 칸을 채웠어요. " + notes.join(" "));
+    $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    showStatus(status, "err", err.message);
+  } finally {
+    btn.textContent = "✨ AI 자동 채우기";
+    btn.disabled = false;
+  }
+});
 $("closeForm").addEventListener("click", closeForm);
 
 // ===== 예약 장부 =====

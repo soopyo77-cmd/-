@@ -14,7 +14,7 @@ def load_app(monkeypatch, tmp_path):
     TEST_DATABASE_URL이 있으면 Postgres(버셀과 같은 종류)로, 없으면 SQLite로 검사해요."""
     import importlib
 
-    for key in ("VERCEL", "SECRET_KEY", "OWNER_PASSWORD", "DATABASE_URL", "POSTGRES_URL"):
+    for key in ("VERCEL", "SECRET_KEY", "OWNER_PASSWORD", "DATABASE_URL", "POSTGRES_URL", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     pg = os.environ.get("TEST_DATABASE_URL")
     if pg:
@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -552,3 +552,112 @@ def test_message_templates_match_kakao_drafts(client):
         f"홍길동 고객님, {d} 오후 2:00 젤네일 원컬러 예약이 있습니다.\n"
         "늦지 않게 방문 부탁드립니다.\n\n"
         f"예약 내역 확인하기 👉🏻 https://tnl-booking.vercel.app/my/{token}")
+
+
+# ===== AI 자동 채우기 =====
+def fake_ai(monkeypatch, app_module, answer):
+    """진짜 AI 대신 정해진 답을 돌려주고, AI에게 보낸 글을 기록해요."""
+    sent = {}
+
+    def fake(system, user, dates):
+        sent["user"], sent["dates"] = user, dates
+        return answer
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(app_module.ai_fill, "call_claude", fake)
+    return sent
+
+
+def ai_answer(**over):
+    a = {"name": "", "phone_spoken": "", "menu": "", "designer": "any", "date": "", "time": "", "memo": ""}
+    a.update(over)
+    return a
+
+
+def test_ai_parse_needs_login(client):
+    assert client.post("/api/owner/parse", json={"text": "내일 2시"}).status_code == 401
+
+
+def test_ai_parse_off_without_key(client):
+    login(client)
+    assert client.get("/api/owner/me").get_json()["ai"] is False
+    r = client.post("/api/owner/parse", json={"text": "내일 2시"})
+    assert r.status_code == 503
+    assert "ANTHROPIC_API_KEY" in r.get_json()["error"]
+
+
+def test_ai_parse_fills_fields_and_hides_phone(client, monkeypatch):
+    m = client.app_module
+    day = open_day(m)
+    sent = fake_ai(monkeypatch, m, ai_answer(name="김민지", menu="gel_one", designer="suah",
+                                              date=day, time="14:00", memo="제거 필요"))
+    login(client)
+    assert client.get("/api/owner/me").get_json()["ai"] is True
+    r = client.post("/api/owner/parse", json={"text": "내일 오후 2시 김민지 젤네일 원장님, 번호 010 9876 5432 제거 필요"})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["fields"] == {"name": "김민지", "phone": "010-9876-5432", "menu": "gel_one", "designer": "suah",
+                              "date": day, "start": 14 * 60, "memo": "제거 필요"}
+    assert data["missing"] == []
+    # 휴대폰 번호는 AI에게 보내지 않아요
+    assert "9876" not in sent["user"] and "[전화번호]" in sent["user"]
+    assert day in sent["dates"]
+
+
+def test_ai_parse_drops_bad_values(client, monkeypatch):
+    m = client.app_module
+    fake_ai(monkeypatch, m, ai_answer(name="박수진", phone_spoken="공일공", menu="nope", designer="ghost",
+                                      date="1999-01-01", time="19:30"))
+    login(client)
+    data = client.post("/api/owner/parse", json={"text": "박수진입니다"}).get_json()
+    assert data["fields"] == {"name": "박수진", "designer": "any", "start": 19 * 60 + 30}
+    assert data["missing"] == ["휴대폰 번호", "시술", "날짜"]
+
+
+def test_ai_parse_spoken_phone_and_late_time(client, monkeypatch):
+    m = client.app_module
+    # 19:30 시작 + 젤네일 40분 → 20:00 넘어서 시간은 비워요
+    fake_ai(monkeypatch, m, ai_answer(phone_spoken="01055556666", menu="gel_one", time="19:30"))
+    login(client)
+    f = client.post("/api/owner/parse", json={"text": "공일공 오오오오 육육육육"}).get_json()["fields"]
+    assert f["phone"] == "010-5555-6666"
+    assert "start" not in f
+
+
+def test_ai_parse_empty_and_too_long(client, monkeypatch):
+    fake_ai(monkeypatch, client.app_module, ai_answer())
+    login(client)
+    assert client.post("/api/owner/parse", json={"text": "  "}).status_code == 400
+    assert client.post("/api/owner/parse", json={"text": "가" * 4001}).status_code == 400
+
+
+def test_ai_parse_error_message(client, monkeypatch):
+    m = client.app_module
+
+    def broken(system, user, dates):
+        raise m.ai_fill.AiError("AI 서버에 잠깐 문제가 있어요. 조금 뒤 다시 눌러 주세요.")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(m.ai_fill, "call_claude", broken)
+    login(client)
+    r = client.post("/api/owner/parse", json={"text": "내일 2시"})
+    assert r.status_code == 502
+    assert "AI 서버" in r.get_json()["error"]
+
+
+def test_ai_parse_rate_limit(client, monkeypatch):
+    m = client.app_module
+    fake_ai(monkeypatch, m, ai_answer())
+    monkeypatch.setattr(m, "AI_MAX_PER_HOUR", 2)
+    login(client)
+    codes = [client.post("/api/owner/parse", json={"text": "내일"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_ai_schema_and_prompt_use_real_menu(client):
+    ai = client.app_module.ai_fill
+    s = ai.schema(["2026-12-06"])
+    assert "gel_one" in s["properties"]["menu"]["enum"]
+    assert s["properties"]["date"]["enum"] == ["2026-12-06", ""]
+    assert "10:00" in s["properties"]["time"]["enum"] and "20:00" not in s["properties"]["time"]["enum"]
+    assert "원장 수아" in ai.system_prompt()

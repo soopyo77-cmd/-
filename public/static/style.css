@@ -144,10 +144,10 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: var(--paper); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chip.more { border-color: var(--line); color: var(--muted); }
-.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 0.92rem; }
-.info dt { color: var(--muted); }
-.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.info a { color: inherit; }
+dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 0.92rem; }
+dl.info dt { color: var(--muted); }
+dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+dl.info a { color: inherit; }
 
 /* 메뉴 칸 + 인스타 사진 보기 링크 */
 .opt-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

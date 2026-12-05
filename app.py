@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify, request, send_from_directory, session
 
+import ai_fill
 import database
 import sms
 from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of, price_text
@@ -567,7 +568,7 @@ def api_logout():
 
 @app.get("/api/owner/me")
 def api_me():
-    return jsonify(owner=owner_logged_in())
+    return jsonify(owner=owner_logged_in(), ai=ai_fill.enabled())
 
 
 # ===== 사장님용 API =====
@@ -646,6 +647,34 @@ def api_owner_create():
     except BookingError as e:
         return jsonify(error=str(e)), e.status
     return jsonify(booking=booking_summary(b), sms=text), 201
+
+
+AI_MAX_PER_HOUR = 60   # AI 자동 채우기: 1시간에 60번까지 (요금이 너무 나오지 않게)
+AI_MAX_PER_DAY = 300
+
+
+@app.post("/api/owner/parse")
+@owner_required
+def api_owner_parse():
+    """통화 내용(글자)을 AI가 읽고 예약 칸에 넣을 값을 돌려줘요. 저장은 하지 않아요."""
+    if not ai_fill.enabled():
+        return jsonify(error="AI 자동 채우기가 아직 꺼져 있어요. 버셀 환경 변수에 ANTHROPIC_API_KEY를 넣어 주세요."), 503
+    text = str((request.get_json(silent=True) or {}).get("text") or "")
+    conn = database.connect()
+    try:
+        if (count_events(conn, "ai_parse", None, 3600) >= AI_MAX_PER_HOUR
+                or count_events(conn, "ai_parse", None, 24 * 3600) >= AI_MAX_PER_DAY):
+            return jsonify(error="AI 자동 채우기를 너무 많이 썼어요. 잠시 뒤 다시 해 주세요."), 429
+        if text.strip():
+            add_event(conn, "ai_parse", "owner")
+    finally:
+        conn.close()
+    today = now_kst().date().isoformat()
+    try:
+        result = ai_fill.parse_call(text, sms.date_label(today) + f" ({today})", open_days())
+    except ai_fill.AiError as e:
+        return jsonify(error=str(e)), e.status
+    return jsonify(result)
 
 
 def load_booking(conn, booking_id):
