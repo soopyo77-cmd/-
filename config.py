@@ -1,4 +1,4 @@
-"""가게 정보 (예시) — 실제 가게에 맞게 이 파일만 고치면 돼요."""
+"""가게 정보 — 실제 가게에 맞게 이 파일만 고치면 돼요. ✏️ 표시는 아직 예시 값이에요."""
 
 SHOP = {
     "name": "티앤리 동탄호수점",
@@ -9,6 +9,10 @@ SHOP = {
     "closed_weekday": None,  # 쉬는 요일 없음 (쉬는 날이 생기면 월요일=0, 화요일=1 … 일요일=6)
     "step": 30,              # 30분 단위로 예약
     "booking_days": 14,      # 오늘부터 며칠 뒤까지 예약 받을지
+    # ---- 첫 화면(소개 페이지)에 보이는 정보 ----
+    "event": "이달의 아트 4.9 · 5.9 · 6.9 진행 중 ✨ 정액권 회원은 속눈썹 차감가 적용",  # ✏️ 이벤트 한 줄
+    "instagram": "",         # ✏️ 인스타그램 아이디 (예: "tnl_nail"). 비어 있으면 인스타그램 첫 화면으로 가요
+    "map_url": "",           # 지도 주소를 따로 넣고 싶을 때만 (비어 있으면 네이버 지도에서 가게 이름으로 찾아요)
 }
 
 # 가격(price)은 비회원가, member_price는 정액권 차감가, min은 시술 시간(분)이에요.
@@ -31,6 +35,17 @@ MENU = [
     {"id": "lash_personal", "cat": "속눈썹 연장 (퍼스널 맞춤)", "short": "속눈썹 연장", "name": "속눈썹 연장 (퍼스널 맞춤)", "min": 90, "price": 70000, "member_price": 60000},  # ✏️ 가격
     {"id": "wax_face",   "cat": "왁싱",    "name": "페이스 왁싱",               "min": 30,  "price": 30000},  # ✏️ 가격
 ]
+
+
+# 메뉴별 인스타그램 사진 주소: 메뉴 id와 그 시술 사진이 있는 인스타 주소(게시물·하이라이트·해시태그)를 적어요.
+# 적지 않은 메뉴는 가게 인스타그램 첫 화면으로 연결돼요.
+MENU_INSTAGRAM = {
+    # 예: "gel_one": "https://www.instagram.com/p/게시물주소/",
+    # 예: "lash_pp_ext": "https://www.instagram.com/stories/highlights/하이라이트번호/",
+}
+for _m in MENU:
+    _url = MENU_INSTAGRAM.get(_m["id"], "")
+    _m["instagram"] = _url if _url.startswith("https://www.instagram.com/") else ""
 
 
 def price_text(menu):

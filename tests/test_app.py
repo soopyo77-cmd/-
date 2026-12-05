@@ -208,3 +208,42 @@ def test_lash_menus_use_full_names_in_messages(client):
     assert r.status_code == 201 and "속눈썹 연장 (퍼스널 맞춤)" in r.get_json()["sms"]
     r = client.post("/api/bookings", json=booking(am, menu="lash_pp_vital", start=13 * 60))
     assert r.status_code == 201 and "바이탈 펌 (PP래쉬)" in r.get_json()["sms"]
+
+
+def test_home_and_booking_pages(client):
+    assert "오늘 예약 가능한 시간" in client.get("/").get_data(as_text=True)
+    assert "시술 고르기" in client.get("/book").get_data(as_text=True)
+
+
+def test_today_times_hide_customer_info_and_skip_booked(client):
+    am = client.app_module
+    today = am.open_days()[0]["date"]
+    data = client.get("/api/today").get_json()
+    assert data["date"] == today and "times" in data
+    body = client.get("/api/today").get_data(as_text=True)
+    assert "010" not in body
+
+
+def test_shop_info_has_map_and_instagram_links(client):
+    shop = client.get("/api/config").get_json()["shop"]
+    assert shop["map_url"].startswith("https://map.naver.com/")
+    assert shop["instagram_url"].startswith("https://www.instagram.com/")
+    menu = client.get("/api/config").get_json()["menu"]
+    assert all("instagram" in m for m in menu)
+
+
+def test_today_times_from_morning(client, monkeypatch):
+    """아침 9시에 열면 10시부터 보이고, 이미 꽉 찬 시간은 빠져요."""
+    from datetime import datetime
+    am = client.app_module
+    morning = datetime.now(am.KST).replace(hour=9, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(am, "now_kst", lambda: morning)
+    today = morning.date().isoformat()
+    times = [t["start"] for t in client.get("/api/today").get_json()["times"]]
+    assert times[0] == 10 * 60
+    # 두 선생님 모두 10시에 예약하면 10시는 사라져요
+    for d in ("suah", "harin"):
+        r = client.post("/api/bookings", json=booking(am, date=today, designer=d, start=10 * 60, menu="gel_one"))
+        assert r.status_code == 201
+    times = [t["start"] for t in client.get("/api/today").get_json()["times"]]
+    assert 10 * 60 not in times and 11 * 60 in times

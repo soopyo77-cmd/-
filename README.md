@@ -12,9 +12,19 @@
 | `database.py` | 예약 장부. 내 컴퓨터에서는 SQLite 파일, 버셀에서는 Postgres(Neon) |
 | `sms.py` | 문자 문구와 발송. 나중에 문자 회사 연결 |
 | `api/index.py` | 버셀이 서버를 켤 때 여는 입구 파일 |
-| `vercel.json` | 버셀 주소 설정 (`/` 손님 화면, `/owner` 사장님 화면, `/api/...` 서버) |
-| `public/static/` | 화면 파일 (HTML, 디자인, 글씨체) |
+| `vercel.json` | 버셀 주소 설정 (`/` 첫 화면, `/book` 예약, `/owner` 사장님 화면, `/api/...` 서버) |
+| `public/static/home.html` | 첫 화면 (가게 소개, 오늘 예약 가능 시간, 지도·인스타그램, 예약하러 가기) |
+| `public/static/book.html` | 예약 화면 (`/book`) |
+| `public/static/` | 그 밖의 화면 파일 (사장님 화면, 디자인, 글씨체) |
 | `tests/test_app.py` | 자동 검사 |
+
+## 첫 화면 정보 바꾸기 (`config.py`)
+
+- `SHOP["event"]`: 이벤트 한 줄
+- `SHOP["instagram"]`: 가게 인스타그램 아이디 (예: `tnl_nail`)
+- `SHOP["address"]`, `SHOP["phone"]`: 주소와 전화번호
+- `SHOP["map_url"]`: 지도 주소 (비워두면 네이버 지도에서 가게 이름으로 찾아요)
+- `MENU_INSTAGRAM`: 메뉴별 '사진 보기'가 열 인스타그램 주소 (게시물·하이라이트). 없으면 가게 인스타그램으로 가요
 
 ## 버셀에 올리는 방법
 

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131a" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<title>티앤리 동탄호수점</title>
+<meta name="description" content="티앤리 동탄호수점 · 네일 · 속눈썹 · 왁싱 온라인 예약">
+<link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <!-- 가게 소개 -->
+  <section class="hero">
+    <div class="brand">
+      <h1>티앤리 <small>동탄호수점</small></h1>
+      <p>네일 · 속눈썹 · 왁싱 · 매일 10:00–20:00</p>
+    </div>
+    <div class="event" id="eventBox" hidden><b>EVENT</b><span id="eventText"></span></div>
+    <a class="btn big" href="/book">예약하러 가기</a>
+  </section>
+
+  <!-- 오늘 예약 가능한 시간 -->
+  <section class="step">
+    <h2>오늘 예약 가능한 시간 <span class="pick" id="todayLabel"></span></h2>
+    <div class="chips" id="todayTimes"></div>
+    <p class="hint" id="todayHint">불러오는 중…</p>
+  </section>
+
+  <!-- 지도 · 인스타그램 -->
+  <section class="step">
+    <h2>찾아오시는 길</h2>
+    <dl class="info">
+      <dt>주소</dt><dd id="address">-</dd>
+      <dt>전화</dt><dd id="phone">-</dd>
+      <dt>영업</dt><dd id="hours">매일 10:00 – 20:00</dd>
+    </dl>
+    <div class="row-btns">
+      <a class="btn ghost" id="mapBtn" href="https://map.naver.com/" target="_blank" rel="noopener">📍 지도 보기</a>
+      <a class="btn ghost" id="instaBtn" href="https://www.instagram.com/" target="_blank" rel="noopener">📷 인스타그램에서 디자인 보기</a>
+    </div>
+  </section>
+
+  <a class="btn big" href="/book">예약하러 가기</a>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// 가게 정보 (주소, 이벤트, 지도·인스타그램 주소)
+fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => {
+  if (!data || !data.shop) return;
+  const s = data.shop;
+  $("address").textContent = s.address;
+  $("phone").textContent = s.phone;
+  $("hours").textContent = (s.closed_weekday === null ? "매일 " : "") + s.hours;
+  if (s.event) { $("eventText").textContent = s.event; $("eventBox").hidden = false; }
+  if (s.map_url && s.map_url.startsWith("https://")) $("mapBtn").href = s.map_url;
+  if (s.instagram_url && s.instagram_url.startsWith("https://")) $("instaBtn").href = s.instagram_url;
+}).catch(() => {});
+
+// 오늘 예약 가능한 시간 (누르면 오늘 날짜가 골라진 예약 화면으로)
+fetch("/api/today", { cache: "no-store" }).then(async r => {
+  const data = await r.json().catch(() => null);
+  const box = $("todayTimes"), hint = $("todayHint");
+  if (!r.ok || !data) { hint.textContent = (data && data.error) || "지금은 예약 가능한 시간을 불러올 수 없어요. 예약하러 가기를 눌러 주세요."; return; }
+  $("todayLabel").textContent = data.label;
+  if (data.closed) { hint.textContent = "오늘은 쉬는 날이에요. 다른 날짜로 예약해 주세요."; return; }
+  if (!data.times.length) { hint.textContent = "오늘 예약은 마감됐어요. 내일 이후 날짜로 예약해 주세요."; return; }
+  const max = 8;
+  for (const t of data.times.slice(0, max)) {
+    const a = document.createElement("a");
+    a.className = "chip";
+    a.href = "/book?date=" + encodeURIComponent(data.date);
+    a.textContent = t.label;
+    box.append(a);
+  }
+  if (data.times.length > max) {
+    const more = document.createElement("a");
+    more.className = "chip more";
+    more.href = "/book?date=" + encodeURIComponent(data.date);
+    more.textContent = `+${data.times.length - max}개 더`;
+    box.append(more);
+  }
+  hint.textContent = "시술과 선생님에 따라 가능한 시간이 조금 달라질 수 있어요. 시간을 누르면 예약 화면으로 가요.";
+}).catch(() => { $("todayHint").textContent = "인터넷 연결을 확인하고 새로고침해 주세요."; });
+</script>
+</body>
+</html>

@@ -132,3 +132,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .card .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .empty { color: var(--muted); font-size: 0.9rem; margin: 0; padding: 8px 0; }
 .interim { color: var(--muted); font-style: italic; font-size: 0.9rem; margin: 0; min-height: 1.4em; }
+
+/* ===== 처음 화면 / 공통 링크 ===== */
+a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; text-align: center; }
+.back { color: var(--muted); text-decoration: none; font-size: 0.9rem; min-height: 40px; display: inline-flex; align-items: center; align-self: flex-start; }
+.hero { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; }
+.hero .brand h1 { font-size: 2.1rem; }
+.event { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; font-weight: 600; }
+.event b { font-family: var(--round); font-weight: 800; white-space: nowrap; }
+.btn.big { font-size: 1.1rem; padding: 16px; border-radius: 12px; width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: var(--paper); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip.more { border-color: var(--line); color: var(--muted); }
+.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 0.92rem; }
+.info dt { color: var(--muted); }
+.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.info a { color: inherit; }
+
+/* 메뉴 칸 + 인스타 사진 보기 링크 */
+.opt-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.opt-cell .opt { flex: 1 1 auto; }
+.insta-link { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; padding: 0 4px; font-size: 0.82rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.insta-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }

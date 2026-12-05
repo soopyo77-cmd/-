@@ -11,6 +11,7 @@ import secrets
 import time
 from datetime import datetime, timedelta
 from functools import wraps
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -186,14 +187,58 @@ def booking_summary(b):
 
 # ===== 손님용 화면과 API =====
 @app.get("/")
+def home_page():
+    """첫 화면: 가게 소개, 오늘 예약 가능한 시간, 지도·인스타그램·예약 버튼."""
+    return send_from_directory(STATIC_DIR, "home.html")
+
+
+@app.get("/book")
 def customer_page():
-    return send_from_directory(STATIC_DIR, "index.html")
+    """예약 화면."""
+    return send_from_directory(STATIC_DIR, "book.html")
+
+
+def shop_public_info():
+    """손님에게 보여줘도 되는 가게 정보."""
+    handle = (SHOP.get("instagram") or "").strip().lstrip("@")
+    map_url = SHOP.get("map_url") or ("https://map.naver.com/p/search/" + quote(SHOP["name"]))
+    return {
+        "name": SHOP["name"], "address": SHOP["address"], "phone": SHOP["phone"],
+        "event": SHOP.get("event", ""),
+        "hours": f"{sms.time_label(SHOP['open'])} – {sms.time_label(SHOP['close'])}",
+        "closed_weekday": SHOP["closed_weekday"],
+        "instagram_url": f"https://www.instagram.com/{quote(handle)}/" if handle else "https://www.instagram.com/",
+        "instagram_handle": handle,
+        "map_url": map_url,
+    }
 
 
 @app.get("/api/config")
 def api_config():
-    return jsonify(shop={k: SHOP[k] for k in ("name", "address", "phone")},
-                   menu=MENU, designers=DESIGNERS, days=open_days())
+    return jsonify(shop=shop_public_info(), menu=MENU, designers=DESIGNERS, days=open_days())
+
+
+@app.get("/api/today")
+def api_today():
+    """오늘 아직 예약할 수 있는 시작 시간들 (선생님 아무나, 가장 짧은 시술 기준).
+    손님 이름이나 번호는 절대 보내지 않고, 시간만 보내요."""
+    today = open_days()[0]
+    shortest = min(m["min"] for m in MENU)
+    if today["closed"]:
+        return jsonify(date=today["date"], label=today["label"], closed=True, times=[])
+    conn = database.connect()
+    try:
+        now = now_kst()
+        now_min = now.hour * 60 + now.minute
+        busy = busy_ranges(conn, today["date"])
+        times = []
+        for t in range(SHOP["open"], SHOP["close"], SHOP["step"]):
+            end = t + shortest
+            if t > now_min and end <= SHOP["close"] and free_designer(busy, "any", t, end):
+                times.append({"start": t, "label": sms.time_label(t)})
+        return jsonify(date=today["date"], label=today["label"], closed=False, times=times)
+    finally:
+        conn.close()
 
 
 @app.get("/api/availability")

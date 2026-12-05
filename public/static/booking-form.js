@@ -72,7 +72,19 @@ const BookingForm = (() => {
         lastCat = m.cat;
       }
       const sub = `${durationText(m.min)} · ${priceText(m)}` + (m.member_price ? ` (정액권 ${won(m.member_price)})` : "");
-      mg.append(optButton(m.short || m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
+      // 메뉴 칸(고르기 버튼) + 그 아래 '인스타 사진 보기' 링크를 한 묶음으로
+      const cell = document.createElement("div");
+      cell.className = "opt-cell";
+      cell.append(optButton(m.short || m.name, sub, pick.menu === m.id, () => { pick.menu = m.id; pick.start = null; loadTimes(); }));
+      const insta = document.createElement("a");
+      insta.className = "insta-link";
+      insta.href = m.instagram || config.shop.instagram_url || "https://www.instagram.com/";
+      insta.target = "_blank";
+      insta.rel = "noopener";
+      insta.textContent = "📷 사진 보기";
+      insta.setAttribute("aria-label", `${m.name} 사진 인스타그램에서 보기`);
+      cell.append(insta);
+      mg.append(cell);
     }
     const note = document.createElement("p");
     note.className = "hint cat-note";
@@ -219,6 +231,10 @@ const BookingForm = (() => {
       throw new Error("config load failed: " + r.status);
     }
     config = data;
+    // 첫 화면의 '오늘 예약 가능한 시간'을 누르고 왔으면 그 날짜를 미리 골라둬요 (/book?date=2026-12-05)
+    const wantDate = new URLSearchParams(location.search).get("date");
+    const day = wantDate && config.days.find(d => d.date === wantDate && !d.closed);
+    if (day) pick.date = day.date;
     $("custPhone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); renderSummary(); });
     $("custName").addEventListener("input", renderSummary);
     $("agree").addEventListener("change", renderSummary);
