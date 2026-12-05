@@ -13,7 +13,7 @@ SHOP = {
     "event": "이달의 아트 4.9 · 5.9 · 6.9 진행 중 ✨ 정액권 회원은 속눈썹 차감가 적용",  # ✏️ 이벤트 한 줄
     "instagram": "tanry_dongtan_lake",  # 가게 인스타그램 아이디 ('디자인 보러가기', 메뉴별 '사진 보기'가 여기로 가요)
     # 네이버 지도 가게 페이지 ('지도 보기' 버튼)
-    "map_url": "https://map.naver.com/p/entry/place/1217475958?lng=127.1072915&lat=37.1665438&placePath=%2Fhome&entry=plt&searchType=place&c=15.00,0,0,0,dh",
+    "map_url": "https://map.naver.com/p/entry/place/1217475958?c=15.00,0,0,0,dh&placePath=%2Fhome%3Ffrom%3Dmap%26fromPanelNum%3D1%26additionalHeight%3D76%26timestamp%3D202612052131%26locale%3Dko%26svcName%3Dmap_pcv5",
 }
 
 # 가격(price)은 비회원가, member_price는 정액권 차감가, min은 시술 시간(분)이에요.
