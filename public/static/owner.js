@@ -644,3 +644,27 @@ $("designFile").addEventListener("change", async e => {
   showStatus(st, fail ? "err" : "ok", fail ? `${ok}장 올렸어요. ${fail}` : `${ok}장 올렸어요. 첫 화면 슬라이드에 바로 보여요.`);
   loadDesigns();
 });
+
+
+// ===== 왼쪽 위 메뉴: 예약 관리 / 손님 리뷰 관리 / 메인 화면 관리 =====
+// 주소 뒤 #reviews, #home 으로 화면을 나눠요 (뒤로가기 버튼도 돼요). 새 예약 확인·알림은 어느 화면에서든 계속 돌아가요.
+const adminDrawer = $("adminDrawer");
+$("adminMenuBtn").addEventListener("click", () => adminDrawer.showModal());
+$("adminMenuClose").addEventListener("click", () => adminDrawer.close());
+adminDrawer.addEventListener("click", e => { if (e.target === adminDrawer) adminDrawer.close(); });
+function showView() {
+  const want = { "#reviews": "reviews", "#home": "home" }[location.hash] || "main";
+  document.querySelectorAll(".owner-panel").forEach(p => { p.hidden = p.dataset.view !== want; });
+  document.querySelectorAll("#adminNav a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
+  if (want === "reviews") loadReviews();
+  if (want === "home") loadDesigns();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("#adminNav a").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  const hash = a.dataset.go === "main" ? "" : "#" + a.dataset.go;
+  if (location.hash !== hash) history.pushState(null, "", location.pathname + hash);
+  adminDrawer.close(); showView();
+}));
+window.addEventListener("popstate", showView);
+showView();

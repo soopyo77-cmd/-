@@ -19,7 +19,7 @@
 </head>
 <body class="site owner-page">
 <header class="topbar owner-topbar" id="topBar">
-  <span class="tb-side">동탄호수점<br><b>관리자</b></span>
+  <button class="tb-btn" id="adminMenuBtn" type="button" aria-label="관리자 메뉴 열기" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <h1 class="tb-logo">TANRY</h1>
   <button class="btn small ghost tb-out" id="logoutBtn" type="button" hidden>로그아웃</button>
 </header>
@@ -44,6 +44,9 @@
   </section>
 
   <div id="ownerView" class="wrap" style="max-width:none" hidden>
+   <!-- ===== 예약 관리 (처음 화면) ===== -->
+   <div class="wrap owner-panel" id="viewMain" data-view="main">
+    <div class="page-head"><p>동탄호수점 관리자</p><h1>예약 관리</h1></div>
     <!-- 새 예약 알림 -->
     <section class="step alert-bar" id="alertBar">
       <div class="alert-row">
@@ -120,6 +123,22 @@
       <div id="smsList" class="col"></div>
     </section>
 
+    <!-- 카운터용 리뷰 QR (예약 관리 화면에 그대로) -->
+    <section class="step" id="counterQrBox">
+      <h2>카운터용 리뷰 QR</h2>
+      <div class="counter-qr">
+        <img id="counterQr" alt="카운터용 리뷰 QR 코드" width="120" height="120">
+        <div class="col">
+          <p class="hint">인쇄해서 카운터에 붙여 두세요. 손님이 찍고 <b>예약번호 8자리만</b> 넣으면 리뷰를 써요. 방문 후 7일 이내에 작성할 수 있어요.</p>
+          <a class="btn small ghost" href="/static/review-poster.html" target="_blank" rel="noopener">🖨️ 인쇄용 화면 열기</a>
+        </div>
+      </div>
+    </section>
+   </div>
+
+   <!-- ===== 메인 화면 관리 ===== -->
+   <div class="wrap owner-panel" id="viewHome" data-view="home" hidden>
+    <div class="page-head"><p>동탄호수점 관리자</p><h1>메인 화면 관리</h1></div>
     <!-- 디자인 사진 (첫 화면 슬라이드) -->
     <section class="step" id="designAdmin">
       <h2>🎨 디자인 사진 <span class="pick" id="designCount"></span></h2>
@@ -132,23 +151,36 @@
       <div id="designList"></div>
     </section>
 
-    <!-- 손님 리뷰 관리 -->
+    <a class="btn ghost" href="/dongtan" target="_blank" rel="noopener">손님 첫 화면 열어 보기</a>
+   </div>
+
+   <!-- ===== 손님 리뷰 관리 ===== -->
+   <div class="wrap owner-panel" id="viewReviews" data-view="reviews" hidden>
+    <div class="page-head"><p>동탄호수점 관리자</p><h1>손님 리뷰 관리</h1></div>
     <section class="step" id="reviewBox">
       <h2>손님 리뷰 <span class="pick" id="reviewCount"></span></h2>
       <p class="hint">숨긴 리뷰는 리뷰 보기 화면에 안 보여요. 다시 보이게 할 수도 있어요.</p>
-      <div class="counter-qr">
-        <img id="counterQr" alt="카운터용 리뷰 QR 코드" width="120" height="120">
-        <div class="col">
-          <b>카운터용 리뷰 QR</b>
-          <p class="hint">인쇄해서 카운터에 붙여 두세요. 손님이 찍고 <b>예약번호 8자리만</b> 넣으면 리뷰를 써요. (방문 후 7일 안)</p>
-          <a class="btn small ghost" href="/static/review-poster.html" target="_blank" rel="noopener">🖨️ 인쇄용 화면 열기</a>
-        </div>
-      </div>
       <div class="status" id="reviewStatus" hidden></div>
       <div id="reviewAdmin" class="col"></div>
     </section>
+   </div>
   </div>
 </div>
+
+<!-- 왼쪽 위 관리자 메뉴 -->
+<dialog class="drawer" id="adminDrawer" aria-label="관리자 메뉴">
+ <div class="drawer-inner">
+  <div class="drawer-head">
+    <p class="drawer-logo">TANRY</p>
+    <button class="drawer-close" id="adminMenuClose" type="button" aria-label="메뉴 닫기">✕</button>
+  </div>
+  <nav class="drawer-nav" id="adminNav">
+    <a href="#" data-go="main"><span class="drawer-ico" aria-hidden="true">📅</span>예약 관리</a>
+    <a href="#reviews" data-go="reviews"><span class="drawer-ico" aria-hidden="true">★</span>손님 리뷰 관리</a>
+    <a href="#home" data-go="home"><span class="drawer-ico" aria-hidden="true">🏠</span>메인 화면 관리</a>
+  </nav>
+ </div>
+</dialog>
 
 <!-- AI가 찾은 예약 확인창 -->
 <!-- 손님별 리뷰 QR -->

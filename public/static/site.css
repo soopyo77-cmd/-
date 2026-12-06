@@ -98,8 +98,9 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .owner-topbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left), calc(50% - 310px)); padding-right: max(12px, env(safe-area-inset-right), calc(50% - 310px)); }
 .owner-topbar[hidden] { display: none; }
 .owner-topbar .tb-logo { margin: 0 -0.3em 0 0; }
-.tb-side { font-size: 0.74rem; line-height: 1.25; color: var(--muted); }
-.tb-side b { color: var(--fg); font-size: 0.86rem; }
+.owner-topbar #adminMenuBtn { justify-self: start; }
+.drawer-nav a[aria-current="page"] { color: var(--accent); font-weight: 800; }
+.owner-panel[hidden] { display: none; }
 .tb-out { grid-column: 3; justify-self: end; }
 .owner-page .login-logo { padding-top: 40px; }
 .site .policy th { white-space: nowrap; width: 1%; }
