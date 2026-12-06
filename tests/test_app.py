@@ -450,19 +450,20 @@ def test_customer_can_see_own_booking_by_link(client):
     assert "비밀 요청" not in body and "1234" not in body  # 요청사항·번호 가운데는 안 보여요
 
 
-def test_lookup_needs_both_phone_and_code(client):
+def test_lookup_with_code_only(client):
     r = client.post("/api/bookings", json=booking(client.app_module)).get_json()
     code = r["booking"]["code"]
-    ok = client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": code.lower()})
+    ok = client.post("/api/my/lookup", json={"code": code.lower()})
     assert ok.status_code == 200 and ok.get_json()["bookings"][0]["code"] == code
-    assert client.post("/api/my/lookup", json={"phone": "010-9999-9999", "code": code}).status_code == 404
-    assert client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": "AAAAAAAA"}).status_code == 404
+    assert ok.get_json()["my_url"] == r["booking"]["my_url"]
+    assert client.post("/api/my/lookup", json={"code": "AAAAAAAA"}).status_code == 404
+    assert client.post("/api/my/lookup", json={"code": "ABC"}).status_code == 400
 
 
 def test_lookup_guessing_is_locked_after_10_tries(client):
     for i in range(10):
         assert client.get(f"/api/my/wrongtoken{i:04d}xyz").status_code == 404
-    r = client.post("/api/my/lookup", json={"phone": "010-1234-5678", "code": "ABCDEFGH"})
+    r = client.post("/api/my/lookup", json={"code": "ABCDEFGH"})
     assert r.status_code == 429
 
 

@@ -42,12 +42,11 @@
     </div>
   </section>
 
-  <!-- 번호 + 예약번호로 찾기 -->
+  <!-- 예약번호로 찾기 -->
   <section class="step" id="lookupBox">
     <h2>예약 찾기</h2>
-    <p class="hint">예약할 때 적은 휴대폰 번호와, 확인 문자에 있는 예약번호 8자리를 넣어 주세요.</p>
+    <p class="hint">확인 문자에 있는 예약번호 8자리를 넣어 주세요.</p>
     <form id="lookupForm" class="col">
-      <label class="field"><span>휴대폰 번호</span><input id="phone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required></label>
       <label class="field"><span>예약번호</span><input id="code" class="code-input" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="예: K7MP3QXA" required></label>
       <button class="btn" type="submit" id="lookupBtn">예약 확인하기</button>
       <div class="status" id="lookupStatus" hidden></div>

@@ -527,13 +527,9 @@ def api_my_by_token(token):
 
 @app.post("/api/my/lookup")
 def api_my_lookup():
-    """휴대폰 번호 + 예약번호로 찾기. 둘 다 맞아야 보여줘요."""
+    """예약번호 8자리로 찾기. (틀리게 여러 번 넣으면 잠시 막아서 마구 넣어보기를 막아요)"""
     data = request.get_json(silent=True) or {}
     code = re.sub(r"[^A-Za-z0-9]", "", str(data.get("code") or "")).upper()[:12]
-    try:
-        phone = normalize_phone(data.get("phone"))
-    except BookingError as e:
-        return jsonify(error=str(e)), 400
     if len(code) != 8:
         return jsonify(error="예약번호 8자리를 확인해 주세요. 예약 확인 문자에 있어요."), 400
     conn = database.connect()
@@ -541,10 +537,10 @@ def api_my_lookup():
         who, blocked = lookup_guard(conn)
         if blocked:
             return blocked
-        b = conn.fetchone("SELECT * FROM bookings WHERE code = ? AND phone = ?", (code, phone))
+        b = conn.fetchone("SELECT * FROM bookings WHERE code = ?", (code,))
         if not b:
             add_event(conn, "lookup_fail", who)
-            return jsonify(error="번호와 예약번호가 맞는 예약이 없어요. 다시 확인해 주세요."), 404
+            return jsonify(error="이 예약번호로 된 예약이 없어요. 다시 확인해 주세요."), 404
         return jsonify(bookings=[public_booking(b, conn)], my_url=f"/my/{b['token']}" if b.get("token") else None)
     finally:
         conn.close()

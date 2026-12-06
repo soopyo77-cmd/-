@@ -1,15 +1,8 @@
-// my.html 화면의 동작: 확인 링크(/my/비밀값)로 오면 바로 보여주고, 아니면 번호 + 예약번호로 찾아요
+// my.html 화면의 동작: 확인 링크(/my/비밀값)로 오면 바로 보여주고, 아니면 예약번호로 찾아요
 const $ = id => document.getElementById(id);
 const STATUS = { booked: "예약 확정", canceled: "취소됨", done: "방문 완료" };
 
 function showStatus(el, kind, text) { el.className = "status " + kind; el.textContent = text; el.hidden = false; }
-
-function formatPhone(v) {
-  const d = String(v).replace(/\D/g, "").slice(0, 11);
-  if (d.length < 4) return d;
-  if (d.length < 8) return d.slice(0, 3) + "-" + d.slice(3);
-  return d.slice(0, 3) + "-" + d.slice(3, d.length - 4) + "-" + d.slice(-4);
-}
 
 let shown = [];      // 지금 화면에 보이는 예약
 let myToken = null;  // 이 예약의 확인 링크 값 (리뷰 쓰기·지우기에 써요)
@@ -148,19 +141,18 @@ if (token) {
     const data = await r.json().catch(() => ({}));
     if (r.ok && data.bookings) { render(data.bookings); return; }
     $("lookupBox").hidden = false;
-    showStatus($("lookupStatus"), "err", data.error || "예약을 찾을 수 없어요. 번호와 예약번호로 찾아 주세요.");
+    showStatus($("lookupStatus"), "err", data.error || "예약을 찾을 수 없어요. 예약번호로 찾아 주세요.");
   }).catch(() => { $("lookupBox").hidden = false; showStatus($("lookupStatus"), "err", "인터넷 연결을 확인하고 다시 시도해 주세요."); });
 }
 
-// 2) 번호 + 예약번호로 찾기
-$("phone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); });
+// 2) 예약번호로 찾기
 $("code").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
 $("lookupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("lookupBtn");
   btn.disabled = true; btn.textContent = "찾는 중…";
   try {
-    const r = await fetch("/api/my/lookup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: $("phone").value, code: $("code").value }) });
+    const r = await fetch("/api/my/lookup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("code").value }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok && data.bookings) {
       if (data.my_url && data.my_url.startsWith("/my/")) myToken = data.my_url.slice(4);
