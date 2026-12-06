@@ -113,7 +113,7 @@ function showChangeButtons(bookings) {
 }
 $("cancelBtn").addEventListener("click", async () => {
   const btn = $("cancelBtn"), st = $("changeStatus");
-  if (!cancelArmed) { cancelArmed = true; btn.textContent = "정말 취소할까요?"; return; }
+  if (!cancelArmed) { cancelArmed = true; btn.replaceChildren("정말 취소할까요?", Object.assign(document.createElement("small"), { className: "btn-sub", textContent: "한 번 더 눌러 주세요" })); return; }
   btn.disabled = true; btn.textContent = "취소하는 중…";
   try {
     const r = await fetch("/api/my/" + encodeURIComponent(myToken) + "/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
