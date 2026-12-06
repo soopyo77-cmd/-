@@ -96,18 +96,23 @@ def user_prompt(text, today_label, day_lines):
 
 def call_claude(system, user, dates):
     """Claude에게 물어보고, 정해진 모양의 답(dict)을 받아요. (검사할 때는 이 함수를 가짜로 바꿔요)"""
+    return ask_json(system, user, schema(dates))
+
+
+def ask_json(system, user, json_schema, max_tokens=4000):
+    """Claude에게 묻고 json_schema 모양의 답(dict)을 받아요. 오류는 관리자·손님에게 보여줄 문구(AiError)로 바꿔요."""
     import anthropic
 
     client = anthropic.Anthropic(timeout=40.0, max_retries=1)
     try:
         response = client.beta.messages.create(
             model=MODEL,
-            max_tokens=4000,
+            max_tokens=max_tokens,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",  # 드물게 AI가 거절하면 다른 모델로 한 번 더 시도
             output_config={
                 "effort": "low",  # 짧은 정리 작업이라 낮게 (빠르고 저렴)
-                "format": {"type": "json_schema", "schema": schema(dates)},
+                "format": {"type": "json_schema", "schema": json_schema},
             },
             system=system,
             messages=[{"role": "user", "content": user}],
@@ -132,7 +137,7 @@ def call_claude(system, user, dates):
     if response.stop_reason == "refusal":
         raise AiError("AI가 이 내용을 처리하지 않았어요. 직접 칸을 채워 주세요.")
     if response.stop_reason == "max_tokens":
-        raise AiError("통화 내용이 너무 길어요. 예약 부분만 남기고 다시 눌러 주세요.", 400)
+        raise AiError("내용이 너무 길어요. 줄여서 다시 눌러 주세요.", 400)
     text = next((b.text for b in response.content if b.type == "text"), "")
     try:
         return json.loads(text)

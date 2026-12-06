@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, jsonify, request, send_from_directory, session
 
 import ai_fill
+import ai_review
 import database
 import sms
 from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of, price_text
@@ -469,6 +470,8 @@ def public_booking(b, conn=None):
         problem = review_problem(b)
         out["review"] = public_review(r) if r else None
         out["can_review"] = not problem and not r
+        if out["can_review"]:
+            out["review_points"] = ai_review.points_for(b["menu"])
         out["review_note"] = problem if not r else ""
     return out
 
@@ -651,6 +654,35 @@ def api_review_create():
         conn.close()
 
 
+REVIEW_AI_MAX_PER_DAY = 300  # 리뷰 문장 만들기: 하루 전체 300번까지 AI 사용 (넘으면 기본 문장)
+
+
+@app.post("/api/reviews/draft")
+def api_review_draft():
+    """터치로 쓰기: 고른 별점·좋았던 점으로 리뷰 문장을 만들어요. 저장은 하지 않아요 (손님이 고친 뒤 직접 등록)."""
+    data = request.get_json(silent=True) or {}
+    likes = data.get("likes") if isinstance(data.get("likes"), list) else []
+    conn = database.connect()
+    try:
+        b = review_booking(conn, data)
+        problem = review_problem(b)
+        if problem:
+            return jsonify(error=problem), 400
+        if conn.fetchone("SELECT id FROM reviews WHERE booking_id = ?", (b["id"],)):
+            return jsonify(error="이 예약에는 이미 리뷰를 남기셨어요."), 409
+        use_ai = ai_fill.enabled() and count_events(conn, "ai_review", None, 24 * 3600) < REVIEW_AI_MAX_PER_DAY
+        text, by = ai_review.draft(b["menu"], data.get("rating"), [str(x) for x in likes][:20], data.get("note"), use_ai)
+        if by == "ai":
+            add_event(conn, "ai_review", "all")
+        return jsonify(text=text, by=by)
+    except ai_fill.AiError as e:
+        return jsonify(error=str(e)), e.status
+    except BookingError as e:
+        return jsonify(error=str(e)), e.status
+    finally:
+        conn.close()
+
+
 @app.post("/api/reviews/delete")
 def api_review_delete():
     """손님이 자기 리뷰를 지워요."""
@@ -704,7 +736,7 @@ def api_review_find():
         for b in todo:
             info = booking_summary(b)
             out.append({"ticket": review_ticket(b), "date_label": info["date_label"], "menu_name": info["menu_name"],
-                        "name": mask_name(b["name"])})
+                        "name": mask_name(b["name"]), "review_points": ai_review.points_for(b["menu"])})
         return jsonify(bookings=out)
     finally:
         conn.close()

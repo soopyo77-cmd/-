@@ -70,7 +70,7 @@ function render(bookings) {
       card.append(myReview(b));
     } else if (myToken && b.can_review) {
       // 다 쓰면 모든 손님 리뷰가 보이는 화면으로 가요 (방금 쓴 리뷰가 맨 위에 표시돼요)
-      card.append(ReviewForm.build({ cred: { token: myToken }, maskedName: b.name, onDone: ReviewForm.goToList }));
+      card.append(ReviewForm.build({ cred: { token: myToken }, maskedName: b.name, menuName: b.menu_name, points: b.review_points || [], onDone: ReviewForm.goToList }));
     } else if (myToken && b.review_note && (b.status === "done" || wantReview)) {
       // 7일이 지났거나, 시술 전에 리뷰 QR을 찍은 경우
       const note = document.createElement("p"); note.className = "hint rv-note"; note.textContent = b.review_note;

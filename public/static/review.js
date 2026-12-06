@@ -13,8 +13,8 @@ $("phone").addEventListener("input", e => { e.target.value = formatPhone(e.targe
 function openForm(b) {
   const box = $("formBox"); box.replaceChildren();
   const what = document.createElement("p"); what.className = "rv-for";
-  what.textContent = `${b.date_label} · ${b.menu_name}`;
-  box.append(what, ReviewForm.build({ cred: { ticket: b.ticket }, maskedName: b.name, title: "별점과 후기", onDone: ReviewForm.goToList }));
+  what.textContent = `${b.date_label} 방문`;
+  box.append(what, ReviewForm.build({ cred: { ticket: b.ticket }, maskedName: b.name, menuName: b.menu_name, points: b.review_points || [], title: "별점과 후기", onDone: ReviewForm.goToList }));
 }
 
 function showBookings(list) {

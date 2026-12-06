@@ -863,3 +863,66 @@ def test_owner_review_qr_images(client):
     r = client.get("/api/owner/review-qr.svg")
     assert r.status_code == 200 and b"<svg" in r.data
     assert client.get("/api/owner/bookings/99999/review-qr.svg").status_code == 404
+
+
+# ===== 리뷰 터치로 쓰기 =====
+def test_review_points_match_booked_menu(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)  # gel_one (손 젤)
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert "색감이 예뻐요" in b["review_points"] and "컬이 예뻐요" not in b["review_points"]
+    conn = am.database.connect()
+    conn.execute("UPDATE bookings SET menu = 'lash_pp_ext' WHERE token = ?", (token,))
+    conn.close()
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert "컬이 예뻐요" in b["review_points"] and "색감이 예뻐요" not in b["review_points"]
+    found = client.post("/api/reviews/find", json={"phone": "010-1111-2222"}).get_json()["bookings"][0]
+    assert found["review_points"] == b["review_points"]
+
+
+def test_review_draft_without_ai_key_uses_basic_sentence(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    r = client.post("/api/reviews/draft", json={"token": token, "rating": 5,
+                                                 "likes": ["색감이 예뻐요", "친절해요", "또 올게요", "<script>지어낸 항목"]})
+    data = r.get_json()
+    assert r.status_code == 200 and data["by"] == "basic"
+    assert data["text"] == "젤네일 원컬러 받았어요. 색감이 예뻐요. 친절해요. 다음에도 또 올게요!"
+    # 초안은 저장되지 않아요
+    assert client.get("/api/reviews").get_json()["count"] == 0
+    assert client.post("/api/reviews/draft", json={"token": token, "rating": 0, "likes": ["친절해요"]}).status_code == 400
+    assert client.post("/api/reviews/draft", json={"token": token, "rating": 4, "likes": []}).status_code == 400
+    assert client.post("/api/reviews/draft", json={"token": "wrong_token_value", "rating": 4, "likes": ["친절해요"]}).status_code == 400
+
+
+def test_review_draft_with_ai(client, monkeypatch):
+    am = client.app_module
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake")
+    seen = {}
+
+    def fake_ask(menu_name, rating, likes, note):
+        seen.update(menu=menu_name, rating=rating, likes=likes, note=note)
+        return "색감이 정말 예쁘고 친절하게 해 주셨어요."
+    monkeypatch.setattr(am.ai_review, "ask", fake_ask)
+    client.get("/api/config")
+    token = past_booking(am)
+    r = client.post("/api/reviews/draft", json={"token": token, "rating": 5, "likes": ["친절해요", "색감이 예뻐요"], "note": "  결혼식   앞두고 했어요 "})
+    assert r.get_json() == {"text": "색감이 정말 예쁘고 친절하게 해 주셨어요.", "by": "ai"}
+    # 화면 순서대로 정리되고, 이름·번호는 AI에 가지 않아요
+    assert seen == {"menu": "젤네일 원컬러", "rating": 5, "likes": ["색감이 예뻐요", "친절해요"], "note": "결혼식 앞두고 했어요"}
+
+    def broken(*a):
+        raise am.ai_fill.AiError("AI 서버 문제")
+    monkeypatch.setattr(am.ai_review, "ask", broken)
+    r = client.post("/api/reviews/draft", json={"token": token, "rating": 3, "likes": ["매장이 깨끗해요"]})
+    assert r.get_json()["by"] == "basic" and "매장이 깨끗해요" in r.get_json()["text"]
+
+
+def test_review_draft_after_review_is_refused(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    client.post("/api/reviews", json={"token": token, "rating": 5, "text": "이미 쓴 리뷰예요"})
+    assert client.post("/api/reviews/draft", json={"token": token, "rating": 5, "likes": ["친절해요"]}).status_code == 409
