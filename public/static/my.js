@@ -108,15 +108,10 @@ $("cancelBtn").addEventListener("click", () => {
   $("cpWhen").replaceChildren(...(b ? [`${b.date_label} ${b.time_label}`, Object.assign(document.createElement("span"), { textContent: b.menu_name })] : []));
   $("cpAsk").hidden = false; $("cpDone").hidden = true; $("cpStatus").hidden = true;
   $("cpYes").disabled = false; $("cpYes").textContent = "취소할게요";
-  pop.classList.remove("closing");
   pop.showModal();
   $("cpNo").focus();
 });
-function closePop() {
-  if (!pop.open || pop.classList.contains("closing")) return;
-  pop.classList.add("closing");
-  setTimeout(() => { pop.close(); pop.classList.remove("closing"); }, 160);
-}
+function closePop() { pop.close(); }  // 닫히는 움직임은 popup.js가 해줘요
 $("cpNo").addEventListener("click", closePop);
 $("cpOk").addEventListener("click", closePop);
 pop.addEventListener("click", e => { if (e.target === pop && $("cpDone").hidden === false) closePop(); else if (e.target === pop && !$("cpYes").disabled) closePop(); });

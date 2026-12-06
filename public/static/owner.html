@@ -154,12 +154,12 @@
     <a class="btn ghost" href="/dongtan" target="_blank" rel="noopener">손님 첫 화면 열어 보기</a>
    </div>
 
-   <!-- ===== 메뉴·가격 관리 ===== -->
+   <!-- ===== 시술·가격 관리 ===== -->
    <div class="wrap owner-panel" id="viewMenu" data-view="menu" hidden>
-    <div class="page-head"><p>동탄호수점 관리자</p><h1>메뉴·가격 관리</h1></div>
+    <div class="page-head"><p>동탄호수점 관리자</p><h1>시술·가격 관리</h1></div>
     <section class="step">
-      <p class="hint">가격·시간·이름을 고치면 손님 예약 화면에 바로 반영돼요. 잠깐 쉬는 메뉴는 [숨기기]를 켜면 손님 화면에서 빠져요. 이미 잡힌 예약은 그대로예요.</p>
-      <button class="btn" id="menuAddBtn" type="button">＋ 새 메뉴 추가</button>
+      <p class="hint">가격·시간·이름을 고치면 손님 예약 화면에 바로 반영돼요. 잠깐 쉬는 시술은 [숨기기]를 켜면 손님 화면에서 빠져요. 이미 잡힌 예약은 그대로예요.</p>
+      <button class="btn" id="menuAddBtn" type="button">＋ 새 시술 추가</button>
       <div class="status" id="menuStatus" hidden></div>
       <div id="menuAdmin" class="col"></div>
     </section>
@@ -188,7 +188,7 @@
   <nav class="drawer-nav" id="adminNav">
     <a href="#" data-go="main"><span class="drawer-ico" aria-hidden="true">📅</span>예약 관리</a>
     <a href="#reviews" data-go="reviews"><span class="drawer-ico" aria-hidden="true">★</span>손님 리뷰 관리</a>
-    <a href="#menu" data-go="menu"><span class="drawer-ico" aria-hidden="true">💅</span>메뉴·가격 관리</a>
+    <a href="#menu" data-go="menu"><span class="drawer-ico" aria-hidden="true">💅</span>시술·가격 관리</a>
     <a href="#home" data-go="home"><span class="drawer-ico" aria-hidden="true">🏠</span>메인 화면 관리</a>
   </nav>
  </div>
@@ -211,9 +211,9 @@
 
 <!-- 메뉴 고치기 / 새 메뉴 -->
 <dialog id="menuDialog" class="ai-dialog" aria-labelledby="menuDialogTitle">
-  <h2 id="menuDialogTitle">메뉴 고치기</h2>
+  <h2 id="menuDialogTitle">시술 고치기</h2>
   <form id="menuForm" class="col">
-    <label class="field"><span>메뉴 이름 (장부·문자에 쓰여요)</span><input id="mName" maxlength="40" required></label>
+    <label class="field"><span>시술 이름 (장부·문자에 쓰여요)</span><input id="mName" maxlength="40" required></label>
     <label class="field"><span>짧은 이름 (선택 · 메뉴 칸에 보여요)</span><input id="mShort" maxlength="20"></label>
     <label class="field"><span>종류</span><input id="mCat" maxlength="30" list="mCats" required placeholder="예: 손 젤"></label>
     <datalist id="mCats"></datalist>
@@ -256,6 +256,7 @@
 <script src="/static/booking-form.js"></script>
 <script src="/static/review-photos.js"></script>
 <script src="/static/owner.js"></script>
+<script src="/static/popup.js"></script>
 <script src="/static/linebreak.js"></script>
 </body>
 </html>

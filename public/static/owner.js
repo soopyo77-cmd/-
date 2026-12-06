@@ -584,7 +584,7 @@ $("moveSave").addEventListener("click", async () => {
   finally { btn.textContent = "이 시간으로 변경"; btn.disabled = moveStart === null; }
 });
 
-// ===== 메뉴·가격 관리 =====
+// ===== 시술·가격 관리 =====
 let menuItems = [];
 let menuEditing = null;   // 고치는 메뉴 (새 메뉴면 null)
 const won = n => Number(n).toLocaleString("ko-KR") + "원";
@@ -609,7 +609,7 @@ function renderMenuAdmin() {
     info.textContent = `${m.min}분 · ${won(m.price)}${m.price_from ? "~" : ""}` + (m.member_price ? ` · 정액권 ${won(m.member_price)}` : "");
     const tags = document.createElement("span"); tags.className = "mr-tags";
     if (m.hidden) tags.append(tag("숨김", "gray"));
-    if (m.custom) tags.append(tag("새 메뉴"));
+    if (m.custom) tags.append(tag("새 시술"));
     else if (m.changed) tags.append(tag("고침"));
     const edit = document.createElement("span"); edit.className = "mr-edit"; edit.textContent = "고치기 ›";
     row.append(name, tags, info, edit);
@@ -619,7 +619,7 @@ function renderMenuAdmin() {
 }
 function openMenuEdit(m) {
   menuEditing = m;
-  $("menuDialogTitle").textContent = m ? "메뉴 고치기" : "새 메뉴 추가";
+  $("menuDialogTitle").textContent = m ? "시술 고치기" : "새 시술 추가";
   $("mName").value = m ? m.name : ""; $("mShort").value = m && m.short || ""; $("mCat").value = m ? m.cat : "";
   $("mMin").value = m ? m.min : 60; $("mPrice").value = m ? m.price : ""; $("mMember").value = m && m.member_price || "";
   $("mFrom").checked = !!(m && m.price_from); $("mHidden").checked = !!(m && m.hidden);
@@ -640,7 +640,7 @@ $("menuForm").addEventListener("submit", async e => {
       : await api("/api/owner/menu", { method: "POST", body: JSON.stringify(body) });
     setMenuItems(d);
     $("menuDialog").close();
-    showStatus($("menuStatus"), "ok", `${body.name} 메뉴를 저장했어요. 손님 예약 화면에 바로 반영돼요.`);
+    showStatus($("menuStatus"), "ok", `${body.name} 시술을 저장했어요. 손님 예약 화면에 바로 반영돼요.`);
     refreshBookingMenu();
   } catch (err) { showStatus($("menuDialogStatus"), "err", err.message); }
   finally { btn.disabled = false; }
