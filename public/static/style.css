@@ -455,3 +455,36 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 @keyframes pop-spring { 0% { opacity: 0; transform: scale(0.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
 @keyframes pop-out { to { opacity: 0; transform: scale(0.92); } }
 @keyframes pop-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 노쇼 표시 */
+.tag.warn { background: #fff1d6; color: #8a5300; }
+@media (prefers-color-scheme: dark) { .tag.warn { background: #3a2c12; color: #f3c46b; } }
+.card.noshow { border-left-color: var(--bad); }
+.bk-status.noshow { background: var(--bubble); color: var(--muted); }
+
+/* 빈자리 알림 (손님 예약 화면) */
+.wait-box { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.wait-open { font: inherit; font-size: 0.92rem; text-align: left; color: var(--fg); background: var(--accent-soft); border: 1px dashed var(--accent);
+  border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.wait-open b { color: var(--accent); }
+.wait-box form { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--paper); }
+.wait-box select, .move-dialog select { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--fg); }
+/* 관리자 장부: 빈자리 대기 */
+.wait-admin { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.wait-card { border-left-color: #d9a441; }
+
+/* 예약 시간 변경 창 */
+.move-dialog { max-height: 90vh; overflow: auto; }
+.move-dialog .move-now { margin: 0; font-weight: 600; }
+.move-dialog .times { margin-top: 6px; }
+
+/* 메뉴·가격 관리 */
+.menu-cat { margin: 14px 0 2px; font-size: 0.9rem; color: var(--accent); }
+.menu-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--fg);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.menu-row .mr-name { font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.menu-row .mr-tags { grid-column: 2; grid-row: 1; display: flex; gap: 4px; justify-content: flex-end; }
+.menu-row .mr-info { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.menu-row .mr-edit { grid-column: 2; grid-row: 2; font-size: 0.85rem; color: var(--accent); font-weight: 700; }
+.menu-row.hidden-menu { opacity: 0.6; border-style: dashed; }
+#menuAddBtn { margin-top: 4px; }

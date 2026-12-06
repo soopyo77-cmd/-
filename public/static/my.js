@@ -1,6 +1,6 @@
 // my.html 화면의 동작: 확인 링크(/my/비밀값)로 오면 바로 보여주고, 아니면 예약번호로 찾아요
 const $ = id => document.getElementById(id);
-const STATUS = { booked: "예약 확정", canceled: "취소됨", done: "방문 완료" };
+const STATUS = { booked: "예약 확정", canceled: "취소됨", done: "방문 완료", noshow: "방문하지 않음" };
 
 function showStatus(el, kind, text) { el.className = "status " + kind; el.textContent = text; el.hidden = false; }
 

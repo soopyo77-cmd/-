@@ -154,6 +154,17 @@
     <a class="btn ghost" href="/dongtan" target="_blank" rel="noopener">손님 첫 화면 열어 보기</a>
    </div>
 
+   <!-- ===== 메뉴·가격 관리 ===== -->
+   <div class="wrap owner-panel" id="viewMenu" data-view="menu" hidden>
+    <div class="page-head"><p>동탄호수점 관리자</p><h1>메뉴·가격 관리</h1></div>
+    <section class="step">
+      <p class="hint">가격·시간·이름을 고치면 손님 예약 화면에 바로 반영돼요. 잠깐 쉬는 메뉴는 [숨기기]를 켜면 손님 화면에서 빠져요. 이미 잡힌 예약은 그대로예요.</p>
+      <button class="btn" id="menuAddBtn" type="button">＋ 새 메뉴 추가</button>
+      <div class="status" id="menuStatus" hidden></div>
+      <div id="menuAdmin" class="col"></div>
+    </section>
+   </div>
+
    <!-- ===== 손님 리뷰 관리 ===== -->
    <div class="wrap owner-panel" id="viewReviews" data-view="reviews" hidden>
     <div class="page-head"><p>동탄호수점 관리자</p><h1>손님 리뷰 관리</h1></div>
@@ -177,9 +188,49 @@
   <nav class="drawer-nav" id="adminNav">
     <a href="#" data-go="main"><span class="drawer-ico" aria-hidden="true">📅</span>예약 관리</a>
     <a href="#reviews" data-go="reviews"><span class="drawer-ico" aria-hidden="true">★</span>손님 리뷰 관리</a>
+    <a href="#menu" data-go="menu"><span class="drawer-ico" aria-hidden="true">💅</span>메뉴·가격 관리</a>
     <a href="#home" data-go="home"><span class="drawer-ico" aria-hidden="true">🏠</span>메인 화면 관리</a>
   </nav>
  </div>
+</dialog>
+
+<!-- 예약 시간 변경 -->
+<dialog id="moveDialog" class="ai-dialog move-dialog" aria-labelledby="moveTitle">
+  <h2 id="moveTitle">예약 시간 변경</h2>
+  <p class="move-now" id="moveNow"></p>
+  <label class="field"><span>시술</span><select id="moveMenu"></select></label>
+  <label class="field"><span>날짜</span><select id="moveDate"></select></label>
+  <div class="field"><span>시간</span><div class="times" id="moveTimes"></div><p class="hint" id="moveHint"></p></div>
+  <p class="hint">바꾸면 손님에게 예약 변경 문자가 가요. 예약번호는 그대로예요.</p>
+  <div class="status" id="moveStatus" hidden></div>
+  <div class="row-btns">
+    <button class="btn ghost" id="moveClose" type="button">닫기</button>
+    <button class="btn" id="moveSave" type="button" disabled>이 시간으로 변경</button>
+  </div>
+</dialog>
+
+<!-- 메뉴 고치기 / 새 메뉴 -->
+<dialog id="menuDialog" class="ai-dialog" aria-labelledby="menuDialogTitle">
+  <h2 id="menuDialogTitle">메뉴 고치기</h2>
+  <form id="menuForm" class="col">
+    <label class="field"><span>메뉴 이름 (장부·문자에 쓰여요)</span><input id="mName" maxlength="40" required></label>
+    <label class="field"><span>짧은 이름 (선택 · 메뉴 칸에 보여요)</span><input id="mShort" maxlength="20"></label>
+    <label class="field"><span>종류</span><input id="mCat" maxlength="30" list="mCats" required placeholder="예: 손 젤"></label>
+    <datalist id="mCats"></datalist>
+    <div class="two">
+      <label class="field"><span>시술 시간 (분)</span><input id="mMin" type="number" inputmode="numeric" min="10" max="600" step="10" required></label>
+      <label class="field"><span>가격 (원)</span><input id="mPrice" type="number" inputmode="numeric" min="0" step="1000" required></label>
+    </div>
+    <label class="field"><span>정액권 가격 (선택 · 원)</span><input id="mMember" type="number" inputmode="numeric" min="0" step="1000"></label>
+    <label class="check"><input type="checkbox" id="mFrom"><span>가격 뒤에 ~ 붙이기 (예: 69,000원~)</span></label>
+    <label class="check"><input type="checkbox" id="mHidden"><span>숨기기 (손님 화면에서 빼고 새 예약을 받지 않아요)</span></label>
+    <div class="status" id="menuDialogStatus" hidden></div>
+    <div class="row-btns">
+      <button class="btn ghost" id="menuClose" type="button">닫기</button>
+      <button class="btn" id="menuSave" type="submit">저장</button>
+    </div>
+    <button class="btn small ghost" id="menuRestore" type="button" hidden>처음 값으로 되돌리기</button>
+  </form>
 </dialog>
 
 <!-- AI가 찾은 예약 확인창 -->

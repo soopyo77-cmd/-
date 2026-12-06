@@ -43,6 +43,21 @@
       <h2><span class="n">3</span> 시간 고르기 <span class="pick" id="pickTime"></span></h2>
       <div class="times" id="timeGrid"></div>
       <p class="hint" id="timeHint">시술, 선생님, 날짜를 먼저 골라 주세요.</p>
+      <!-- 빈자리 알림: 원하는 시간이 꽉 찼을 때 -->
+      <div class="wait-box" id="waitBox" hidden>
+        <button type="button" class="wait-open" id="waitOpen" aria-expanded="false">🔔 원하는 시간이 꽉 찼나요? <b>빈자리 알림 받기</b></button>
+        <form id="waitForm" class="col" hidden>
+          <p class="hint">예약이 취소돼서 자리가 나면 문자로 알려드려요. 먼저 예약하시는 분께 자리가 돌아가요.</p>
+          <label class="field"><span>원하는 시간</span><select id="waitTime"></select></label>
+          <div class="two">
+            <label class="field"><span>이름</span><input id="waitName" maxlength="20" autocomplete="name" placeholder="홍길동"></label>
+            <label class="field"><span>휴대폰 번호</span><input id="waitPhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="waitAgree"><span>빈자리 알림을 위해 이름과 휴대폰 번호를 수집하고 문자를 받는 데 동의해요. (그 날짜가 지나면 바로 파기)</span></label>
+          <button class="btn" type="submit" id="waitBtn">빈자리 알림 신청</button>
+          <div class="status" id="waitStatus" hidden></div>
+        </form>
+      </div>
     </section>
     <section class="step" id="custStep">
       <h2><span class="n">4</span> 예약자 정보</h2>

@@ -32,10 +32,69 @@ async function loadChange() {
   return b;
 }
 
+// ===== 빈자리 알림 (원하는 시간이 꽉 찼을 때) =====
+let waitFor = null;  // { menu, date }
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function onTimes({ menu, date, times, loading }) {
+  const box = document.getElementById("waitBox");
+  if (!menu || !date || loading || !times.length) { box.hidden = true; return; }
+  // 꽉 찬 시간 (지난 시간 빼고). 빈 시간이 하나도 없으면 '아무 시간이나'도 고를 수 있어요
+  const menuMin = (BookingForm.getConfig().menu.find(m => m.id === menu) || { min: 0 }).min;
+  const lastStart = Math.max(...times.map(t => t.start)) + 30;  // 영업 끝 시각
+  const full = times.filter(t => !t.available && t.start + menuMin <= lastStart && !(date === todayStr() && t.start <= nowMin()));
+  const noneFree = !times.some(t => t.available);
+  if (!full.length) { box.hidden = true; return; }
+  const key = menu + "|" + date;
+  if (!waitFor || waitFor.key !== key) {
+    const sel = document.getElementById("waitTime"); sel.replaceChildren();
+    if (noneFree) { const o = document.createElement("option"); o.value = "any"; o.textContent = "아무 시간이나 (그날 자리가 나면)"; sel.append(o); }
+    for (const t of full) { const o = document.createElement("option"); o.value = t.start; o.textContent = t.label; sel.append(o); }
+    document.getElementById("waitStatus").hidden = true;
+  }
+  waitFor = { key, menu, date };
+  box.hidden = false;
+}
+document.getElementById("waitOpen").addEventListener("click", () => {
+  const f = document.getElementById("waitForm"), btn = document.getElementById("waitOpen");
+  f.hidden = !f.hidden; btn.setAttribute("aria-expanded", String(!f.hidden));
+  // 예약자 정보 칸에 이미 적었으면 가져와요
+  if (!f.hidden) {
+    if (!document.getElementById("waitName").value) document.getElementById("waitName").value = document.getElementById("custName").value;
+    if (!document.getElementById("waitPhone").value) document.getElementById("waitPhone").value = document.getElementById("custPhone").value;
+  }
+});
+document.getElementById("waitPhone").addEventListener("input", e => {
+  const d = e.target.value.replace(/\D/g, "").slice(0, 11);
+  e.target.value = d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + "-" + d.slice(3) : d.slice(0, 3) + "-" + d.slice(3, d.length - 4) + "-" + d.slice(-4);
+});
+document.getElementById("waitForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const st = document.getElementById("waitStatus"), btn = document.getElementById("waitBtn");
+  const show = (kind, text) => { st.className = "status " + kind; st.textContent = text; st.hidden = false; };
+  if (!waitFor) return;
+  btn.disabled = true; btn.textContent = "신청하는 중…";
+  try {
+    const sel = document.getElementById("waitTime");
+    const r = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      menu: waitFor.menu, date: waitFor.date, start: sel.value === "any" ? null : Number(sel.value),
+      name: document.getElementById("waitName").value.trim(), phone: document.getElementById("waitPhone").value,
+      agree: document.getElementById("waitAgree").checked, website: document.getElementById("website").value }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "신청하지 못했어요. 다시 눌러 주세요.");
+    const label = sel.options[sel.selectedIndex].textContent.replace(/ \(.*\)$/, "");
+    show("ok", data.already ? "이미 신청돼 있어요. 자리가 나면 문자로 알려드릴게요."
+      : `🔔 신청됐어요. ${label} 자리가 나면 문자로 알려드릴게요.`);
+  } catch (err) {
+    show("err", err instanceof TypeError ? "인터넷 연결을 확인하고 다시 눌러 주세요." : err.message);
+  } finally { btn.disabled = false; btn.textContent = "빈자리 알림 신청"; }
+});
+
 loadChange().then(from => { if (from === false) return; return BookingForm.start({
   endpoint: "/api/bookings",
   change: from ? changeToken : null,
   changeFrom: from,
+  onTimes: from ? null : onTimes,
   onDone(result, phone) {
     if (from) { location.href = "/my/" + changeToken + "?changed=1"; return; }
     document.getElementById("doneTo").textContent = "받는 사람: " + phone;

@@ -54,7 +54,7 @@ def schema(dates):
             "name": {"type": "string", "description": "손님 이름. 모르면 빈 글자"},
             "phone_spoken": {"type": "string",
                              "description": "말로 불러준 휴대폰 번호를 숫자만으로 (예: 공일공 → 010). 없거나 [전화번호]로 가려져 있으면 빈 글자"},
-            "menu": {"type": "string", "enum": [m["id"] for m in MENU] + [""]},
+            "menu": {"type": "string", "enum": [m["id"] for m in MENU if not m.get("hidden")] + [""]},
             "date": {"type": "string", "enum": dates + [""]},
             "time": {"type": "string", "enum": time_choices() + [""]},
             "memo": {"type": "string", "description": "요청사항·참고할 내용을 짧게. 없으면 빈 글자"},
@@ -66,7 +66,7 @@ def schema(dates):
 
 def system_prompt():
     """가게 정보는 바뀌지 않으니 여기 모아둬요."""
-    menu_lines = "\n".join(f"- {m['id']}: {m['cat']} / {m['name']} ({m['min']}분)" for m in MENU)
+    menu_lines = "\n".join(f"- {m['id']}: {m['cat']} / {m['name']} ({m['min']}분)" for m in MENU if not m.get("hidden"))
     return f"""너는 네일·속눈썹·왁싱 가게 '{SHOP['name']}'의 예약 도우미야.
 관리자가 손님과 통화한 내용(휴대폰 통화 녹음을 글자로 바꾼 것이나 관리자가 말로 적은 메모)을 읽고 예약 칸을 채워.
 

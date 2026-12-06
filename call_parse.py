@@ -127,7 +127,7 @@ def find_menu(text):
         (r"속눈썹|래쉬|연장", "lash_pp_ext"), (r"왁싱|제모", "wax_face"),
         (r"원컬러|단색|젤네일|젤|네일", "gel_one"),
     ]
-    ids = {m["id"] for m in MENU}
+    ids = {m["id"] for m in MENU if not m.get("hidden")}
     for pattern, menu_id in rules:
         if re.search(pattern, t) and menu_id in ids:
             return menu_id

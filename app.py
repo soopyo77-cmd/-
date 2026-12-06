@@ -23,9 +23,12 @@ import ai_fill
 import ai_review
 import call_parse
 import database
+import menus
 import photos
 import sms
 from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of, price_text
+
+menus.reset_cache()  # 서버가 (다시) 켜지면 관리자가 고친 메뉴를 처음부터 다시 읽어요
 
 KST = ZoneInfo(TIMEZONE)
 
@@ -157,6 +160,10 @@ def purge_old_data(conn):
     conn.execute("DELETE FROM messages WHERE booking_id IN (SELECT id FROM bookings WHERE date < ?)", (cutoff,))
     conn.execute("DELETE FROM bookings WHERE date < ?", (cutoff,))
     conn.execute("DELETE FROM rate_events WHERE at < ?", (int(time.time()) - 24 * 3600,))
+    # 빈자리 알림 신청은 그 날짜가 지나면 필요 없으니 바로 지워요 (보낸 빈자리 문자 기록도 같이)
+    today = now_kst().date().isoformat()
+    conn.execute("DELETE FROM waitlist WHERE date < ?", (today,))
+    conn.execute("DELETE FROM messages WHERE booking_id = 0 AND sent_at < ?", (today,))
     return int(old["n"]) if old else 0
 
 
@@ -236,11 +243,14 @@ def available_starts(conn, date, menu_id, designer, busy=None):
 
 
 # ===== 예약 만들기 (손님 / 전화 공통) =====
-def validate_slot(data):
-    """시술·날짜·시간만 검사해요 (새 예약과 손님의 예약 변경에서 같이 써요)."""
+def validate_slot(data, keep_menu=None):
+    """시술·날짜·시간만 검사해요 (새 예약과 손님의 예약 변경에서 같이 써요).
+    keep_menu: 예약을 옮길 때 원래 시술 (숨긴 메뉴여도 그대로 둘 수 있어요)"""
     menu = menu_of(data.get("menu"))
     if not menu:
         raise BookingError("시술을 골라 주세요.")
+    if menu.get("hidden") and menu["id"] != keep_menu:
+        raise BookingError("지금은 예약을 받지 않는 시술이에요. 다른 시술을 골라 주세요.")
     date = str(data.get("date") or "")
     day = next((d for d in open_days() if d["date"] == date), None) if DATE_RE.match(date) else None
     if not day:
@@ -373,7 +383,7 @@ def shop_public_info():
 
 @app.get("/api/config")
 def api_config():
-    return jsonify(shop=shop_public_info(), menu=MENU, designers=DESIGNERS, days=open_days())
+    return jsonify(shop=shop_public_info(), menu=menus.visible(), designers=DESIGNERS, days=open_days())
 
 
 @app.get("/api/today")
@@ -381,7 +391,7 @@ def api_today():
     """오늘 아직 예약할 수 있는 시작 시간들 (선생님 아무나, 가장 짧은 시술 기준).
     손님 이름이나 번호는 절대 보내지 않고, 시간만 보내요."""
     today = open_days()[0]
-    shortest = min(m["min"] for m in MENU)
+    shortest = min(m["min"] for m in menus.visible())
     if today["closed"]:
         return jsonify(date=today["date"], label=today["label"], closed=True, times=[], slots=[])
     conn = database.connect()
@@ -406,7 +416,7 @@ def api_availability_all():
     손님 이름·번호는 보내지 않고 시간만 보내요."""
     menu_id = request.args.get("menu", "")
     designer = request.args.get("designer", "any")
-    if not menu_of(menu_id) or (designer != "any" and not designer_of(designer)):
+    if not menu_of(menu_id) or menu_of(menu_id).get("hidden") or (designer != "any" and not designer_of(designer)):
         return jsonify(days={})
     days = [d for d in open_days() if not d["closed"]]
     if not days:
@@ -557,6 +567,8 @@ def booking_start_dt(b):
 
 def self_change_problem(b, conn=None):
     """손님이 직접 바꾸거나 취소할 수 없는 이유 (되면 빈 글자)."""
+    if b["status"] == "noshow":
+        return "이미 지난 예약이에요."
     if b["status"] != "booked":
         return "취소된 예약이에요."
     hours = SHOP.get("self_change_hours", 3)
@@ -601,6 +613,7 @@ def api_my_cancel(token):
                      (b["id"], now.isoformat(timespec="seconds")))
         text = sms.cancel_text(b)
         sms.send_sms(conn, b["id"], "cancel", b["phone"], text, now)
+        notify_waitlist(conn, b["date"])
         conn.commit()
         b["status"] = "canceled"
         return jsonify(ok=True, sms=text, bookings=[public_booking(b, conn)])
@@ -639,6 +652,7 @@ def api_my_change(token):
         b.update(date=date, start=start, end=end, designer=designer, menu=menu["id"])
         text = sms.change_text(b, old)
         sms.send_sms(conn, b["id"], "change", b["phone"], text, now)
+        notify_waitlist(conn, old["date"])
         conn.commit()
         return jsonify(ok=True, sms=text, booking=booking_summary(b), my_url=f"/my/{b['token']}")
     except BookingError as e:
@@ -1060,7 +1074,22 @@ def row_to_dict(conn, r):
     b["review_qr"] = (b["status"] == "booked" and not b["reviewed"]
                       and (today - timedelta(days=REVIEW_DAYS)).isoformat() <= b["date"] <= today.isoformat())
     b.pop("token", None)  # 확인 링크 값은 QR 그림으로만 보여줘요
+    b["noshow_count"] = noshow_count(conn, r["phone"], r["id"])
+    b["started"] = booking_started(b)
     return b
+
+
+def noshow_count(conn, phone, exclude_id=0):
+    """이 번호로 노쇼(안 온) 표시된 예약 수 (보관 기간 3개월 안)."""
+    n = conn.fetchone("SELECT COUNT(*) AS n FROM bookings WHERE phone = ? AND status = 'noshow' AND id <> ?",
+                      (phone, exclude_id))
+    return int(n["n"]) if n else 0
+
+
+def booking_started(b):
+    """시술 시작 시간이 지났는지 (노쇼 표시는 이때부터 할 수 있어요)."""
+    now = now_kst()
+    return (b["date"], b["start"]) <= (now.date().isoformat(), now.hour * 60 + now.minute)
 
 
 @app.get("/api/owner/bookings")
@@ -1074,7 +1103,9 @@ def api_owner_bookings():
         counts = {r["date"]: int(r["n"]) for r in conn.fetchall(
             "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? GROUP BY date",
             (now_kst().date().isoformat(),))}
-        return jsonify(date=date, bookings=[row_to_dict(conn, r) for r in rows], counts=counts)
+        waits = conn.fetchall("SELECT * FROM waitlist WHERE date = ? AND status <> 'canceled' ORDER BY id", (date,))
+        return jsonify(date=date, bookings=[row_to_dict(conn, r) for r in rows], counts=counts,
+                       waitlist=[waitlist_view(w) for w in waits])
     finally:
         conn.close()
 
@@ -1133,7 +1164,8 @@ def api_owner_new():
             info = booking_summary(r)
             out.append({"id": r["id"], "date": r["date"], "date_label": info["date_label"],
                         "time_label": info["time_label"], "name": r["name"], "menu_name": info["menu_name"],
-                        "designer_name": info["designer_name"], "source": r["source"], "status": r["status"]})
+                        "designer_name": info["designer_name"], "source": r["source"], "status": r["status"],
+                        "noshow_count": noshow_count(conn, r["phone"], r["id"])})
         return jsonify(latest_id=latest_id, bookings=out, latest_change_id=latest_change, changes=changes)
     finally:
         conn.close()
@@ -1199,8 +1231,9 @@ def api_cancel(booking_id):
         conn.execute("UPDATE bookings SET status = 'canceled' WHERE id = ?", (booking_id,))
         text = sms.cancel_text(b)
         sms.send_sms(conn, booking_id, "cancel", b["phone"], text, now_kst())
+        notified = notify_waitlist(conn, b["date"])
         conn.commit()
-        return jsonify(ok=True, sms=text)
+        return jsonify(ok=True, sms=text, waitlist_notified=notified)
     finally:
         conn.close()
 
@@ -1230,6 +1263,275 @@ def api_delete(booking_id):
             return jsonify(error="취소된 예약만 기록을 지울 수 있어요."), 400
         conn.execute("DELETE FROM messages WHERE booking_id = ?", (booking_id,))
         conn.execute("DELETE FROM bookings WHERE id = ?", (booking_id,))
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+# ===== 관리자: 예약 시간 옮기기 =====
+def slots_excluding(conn, menu_id, booking_id):
+    """이 예약을 빼고 본 14일치 빈 시간 (예약을 옮길 때)."""
+    days = [d for d in open_days() if not d["closed"]]
+    if not days:
+        return {}
+    rows = conn.fetchall(
+        'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\' AND id <> ?',
+        (days[0]["date"], days[-1]["date"], booking_id))
+    busy_by_date = {}
+    for r in rows:
+        busy_by_date.setdefault(r["date"], []).append((r["designer"], r["start"], r["end"]))
+    return {d["date"]: available_starts(None, d["date"], menu_id, "any", busy_by_date.get(d["date"], [])) for d in days}
+
+
+@app.get("/api/owner/bookings/<int:booking_id>/slots")
+@owner_required
+def api_owner_slots(booking_id):
+    conn = database.connect()
+    try:
+        b = load_booking(conn, booking_id)
+        if not b or b["status"] != "booked":
+            return jsonify(error="옮길 수 있는 예약이 아니에요."), 400
+        menu_id = request.args.get("menu") or b["menu"]
+        m = menu_of(menu_id)
+        if not m or (m.get("hidden") and menu_id != b["menu"]):
+            return jsonify(days={})
+        return jsonify(days=slots_excluding(conn, menu_id, booking_id))
+    finally:
+        conn.close()
+
+
+@app.post("/api/owner/bookings/<int:booking_id>/move")
+@owner_required
+def api_owner_move(booking_id):
+    """손님이 전화로 '시간 바꿔 주세요' 할 때: 취소하고 새로 넣지 않고 그대로 옮겨요 (예약번호·링크 그대로)."""
+    data = request.get_json(silent=True) or {}
+    conn = database.connect()
+    try:
+        conn.begin_locked()
+        b = load_booking(conn, booking_id)
+        if not b or b["status"] != "booked":
+            raise BookingError("옮길 수 있는 예약이 아니에요.")
+        menu, date, start = validate_slot({"menu": data.get("menu") or b["menu"], **{k: data.get(k) for k in ("date", "start")}},
+                                          keep_menu=b["menu"])
+        end = start + menu["min"]
+        if (date, start, menu["id"]) == (b["date"], b["start"], b["menu"]):
+            raise BookingError("지금 예약과 같아요. 바꿀 날짜·시간을 골라 주세요.")
+        others = conn.fetchall(
+            'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\' AND id <> ?', (date, b["id"]))
+        busy = [(r["designer"], r["start"], r["end"]) for r in others]
+        designer = free_designer(busy, b["designer"], start, end) or free_designer(busy, "any", start, end)
+        if not designer:
+            raise BookingError("그 시간에는 빈 선생님이 없어요. 다른 시간을 골라 주세요.")
+        old = dict(b)
+        conn.execute('UPDATE bookings SET date = ?, start = ?, "end" = ?, designer = ?, menu = ? WHERE id = ?',
+                     (date, start, end, designer, menu["id"], b["id"]))
+        b.update(date=date, start=start, end=end, designer=designer, menu=menu["id"])
+        now = now_kst()
+        text = sms.change_text(b, old)
+        sms.send_sms(conn, b["id"], "change", b["phone"], text, now)
+        notified = notify_waitlist(conn, old["date"])
+        conn.commit()
+        return jsonify(ok=True, sms=text, booking=booking_summary(b), date=date, waitlist_notified=notified)
+    except BookingError as e:
+        conn.rollback()
+        return jsonify(error=str(e)), e.status
+    finally:
+        conn.close()
+
+
+# ===== 관리자: 노쇼 표시 =====
+@app.post("/api/owner/bookings/<int:booking_id>/noshow")
+@owner_required
+def api_owner_noshow(booking_id):
+    """on=true: 안 온 손님으로 표시 / on=false: 표시 취소 (다시 '예약')."""
+    on = bool((request.get_json(silent=True) or {}).get("on", True))
+    conn = database.connect()
+    try:
+        b = load_booking(conn, booking_id)
+        if not b:
+            return jsonify(error="예약을 찾을 수 없어요."), 404
+        if on:
+            if b["status"] != "booked":
+                return jsonify(error="노쇼로 표시할 수 있는 예약이 아니에요."), 400
+            if not booking_started(b):
+                return jsonify(error="예약 시간이 지난 뒤에 노쇼로 표시할 수 있어요."), 400
+            conn.execute("UPDATE bookings SET status = 'noshow' WHERE id = ?", (booking_id,))
+        else:
+            if b["status"] != "noshow":
+                return jsonify(error="노쇼 표시가 된 예약이 아니에요."), 400
+            conn.execute("UPDATE bookings SET status = 'booked' WHERE id = ?", (booking_id,))
+        return jsonify(ok=True, noshow_count=noshow_count(conn, b["phone"]))
+    finally:
+        conn.close()
+
+
+# ===== 관리자: 메뉴·가격 고치기 =====
+def owner_menu_list():
+    defaults = {m["id"]: m for m in menus.DEFAULT_MENU}
+    out = []
+    for m in MENU:
+        d = defaults.get(m["id"])
+        changed = bool(d) and any(m.get(k, "") != d.get(k, "") and not (k in ("price_from", "hidden") and not m.get(k) and not d.get(k))
+                                  for k in menus.EDITABLE)
+        out.append({**m, "changed": changed})
+    return out
+
+
+@app.get("/api/owner/menu")
+@owner_required
+def api_owner_menu():
+    cats = list(dict.fromkeys(m["cat"] for m in MENU))
+    return jsonify(menu=owner_menu_list(), cats=cats)
+
+
+def menu_action(fn):
+    conn = database.connect()
+    try:
+        fn(conn)
+        return jsonify(ok=True, menu=owner_menu_list(), cats=list(dict.fromkeys(m["cat"] for m in MENU)))
+    except menus.MenuError as e:
+        return jsonify(error=str(e)), 400
+    finally:
+        conn.close()
+
+
+@app.post("/api/owner/menu")
+@owner_required
+def api_owner_menu_add():
+    data = request.get_json(silent=True) or {}
+    return menu_action(lambda conn: menus.save(conn, None, data))
+
+
+@app.put("/api/owner/menu/<menu_id>")
+@owner_required
+def api_owner_menu_save(menu_id):
+    data = request.get_json(silent=True) or {}
+    return menu_action(lambda conn: menus.save(conn, menu_id, data))
+
+
+@app.post("/api/owner/menu/<menu_id>/restore")
+@owner_required
+def api_owner_menu_restore(menu_id):
+    return menu_action(lambda conn: menus.restore(conn, menu_id))
+
+
+@app.before_request
+def load_menu_settings():
+    """관리자가 고친 메뉴·가격을 불러와요 (20초마다 한 번)."""
+    if request.path.startswith("/api/") and request.path != "/api/health" and not setup_problems():
+        conn = database.connect()
+        try:
+            menus.refresh(conn)
+        finally:
+            conn.close()
+
+
+# ===== 빈자리 알림 =====
+WAITLIST_MAX_PER_HOUR = 5      # 같은 곳에서 1시간에 신청 5번까지
+WAITLIST_MAX_PER_PHONE = 3     # 한 번호로 기다리는 신청 3개까지
+
+
+def waitlist_view(w):
+    m = menu_of(w["menu"])
+    return {"id": w["id"], "date": w["date"], "date_label": sms.date_label(w["date"]),
+            "time_label": sms.time_label(w["start"]) if w["start"] is not None else "아무 시간이나",
+            "menu_name": m["name"] if m else w["menu"], "name": w["name"], "phone": w["phone"],
+            "status": w["status"], "notified_at": w.get("notified_at")}
+
+
+def notify_waitlist(conn, date):
+    """자리가 났을 수 있을 때(취소·변경) 그날 빈자리를 기다리는 손님에게 문자를 보내요. 보낸 수를 돌려줘요."""
+    if date < now_kst().date().isoformat():
+        return 0
+    waits = conn.fetchall("SELECT * FROM waitlist WHERE date = ? AND status = 'waiting' ORDER BY id", (date,))
+    if not waits:
+        return 0
+    busy = busy_ranges(conn, date)
+    now = now_kst()
+    sent = 0
+    for w in waits:
+        m = menu_of(w["menu"])
+        if not m or m.get("hidden"):
+            continue
+        times = available_starts(None, date, w["menu"], "any", busy)
+        free = [t["start"] for t in times if t["available"]]
+        if w["start"] is not None:
+            free = [t for t in free if t == w["start"]]
+        if not free:
+            continue
+        text = sms.waitlist_text(w, free[0] if w["start"] is not None else None)
+        sms.send_sms(conn, 0, "waitlist", w["phone"], text, now)
+        conn.execute("UPDATE waitlist SET status = 'notified', notified_at = ? WHERE id = ?",
+                     (now.isoformat(timespec="seconds"), w["id"]))
+        sent += 1
+    return sent
+
+
+@app.post("/api/waitlist")
+def api_waitlist():
+    """원하는 날(·시간)이 꽉 찼을 때 빈자리 알림 신청."""
+    data = request.get_json(silent=True) or {}
+    if str(data.get("website") or "").strip():
+        return jsonify(error="신청하지 못했어요. 새로고침 후 다시 시도해 주세요."), 400
+    menu = menu_of(data.get("menu"))
+    if not menu or menu.get("hidden"):
+        return jsonify(error="시술을 골라 주세요."), 400
+    date = str(data.get("date") or "")
+    day = next((d for d in open_days() if d["date"] == date), None)
+    if not day or day["closed"]:
+        return jsonify(error="신청할 수 없는 날짜예요."), 400
+    start = data.get("start")
+    if start in (None, "", "any"):
+        start = None
+    else:
+        try:
+            start = int(start)
+        except (TypeError, ValueError):
+            return jsonify(error="시간을 다시 골라 주세요."), 400
+        if start < SHOP["open"] or start % SHOP["step"] or start + menu["min"] > SHOP["close"]:
+            return jsonify(error="시간을 다시 골라 주세요."), 400
+    name = str(data.get("name") or "").strip()[:20]
+    if not name:
+        return jsonify(error="이름을 적어 주세요."), 400
+    try:
+        phone = normalize_phone(data.get("phone"))
+    except BookingError as e:
+        return jsonify(error=str(e)), 400
+    if not data.get("agree"):
+        return jsonify(error="개인정보 수집과 문자 수신에 동의해 주세요."), 400
+    conn = database.connect()
+    try:
+        who = client_key()
+        if count_events(conn, "waitlist", who, 3600) >= WAITLIST_MAX_PER_HOUR:
+            return jsonify(error="잠시 후 다시 신청해 주세요."), 429
+        same = conn.fetchone(
+            "SELECT id FROM waitlist WHERE phone = ? AND date = ? AND menu = ? AND status = 'waiting' AND "
+            + ("start IS NULL" if start is None else "start = ?"),
+            (phone, date, menu["id"]) + (() if start is None else (start,)))
+        if same:
+            return jsonify(ok=True, already=True)
+        n = conn.fetchone("SELECT COUNT(*) AS n FROM waitlist WHERE phone = ? AND status = 'waiting' AND date >= ?",
+                          (phone, now_kst().date().isoformat()))
+        if n and int(n["n"]) >= WAITLIST_MAX_PER_PHONE:
+            return jsonify(error=f"빈자리 알림은 한 번호로 {WAITLIST_MAX_PER_PHONE}개까지 신청할 수 있어요."), 400
+        # 지금 바로 예약할 수 있는 자리면 신청할 필요가 없어요
+        free = [t["start"] for t in available_starts(conn, date, menu["id"], "any") if t["available"]]
+        if (start in free) if start is not None else free:
+            return jsonify(error="지금 바로 예약할 수 있는 시간이에요. 위에서 시간을 골라 예약해 주세요."), 400
+        add_event(conn, "waitlist", who)
+        conn.insert("INSERT INTO waitlist (date, menu, start, name, phone, status, created_at) VALUES (?, ?, ?, ?, ?, 'waiting', ?)",
+                    (date, menu["id"], start, name, phone, now_kst().isoformat(timespec="seconds")))
+        return jsonify(ok=True), 201
+    finally:
+        conn.close()
+
+
+@app.delete("/api/owner/waitlist/<int:wait_id>")
+@owner_required
+def api_owner_waitlist_delete(wait_id):
+    conn = database.connect()
+    try:
+        conn.execute("DELETE FROM waitlist WHERE id = ?", (wait_id,))
         return jsonify(ok=True)
     finally:
         conn.close()

@@ -182,6 +182,7 @@ def init_db():
             db.conn.executescript(SCHEMA_SQLITE)
         add_lookup_columns(db)
         add_reviews_table(db)
+        add_extra_tables(db)
     finally:
         db.close()
     _initialized = True
@@ -243,3 +244,28 @@ def add_reviews_table(db):
         data        {blob}  NOT NULL,
         created_at  TEXT    NOT NULL
     )""")
+
+
+def add_extra_tables(db):
+    """관리자 메뉴 설정, 빈자리 알림 신청."""
+    idcol = "BIGSERIAL PRIMARY KEY" if db.postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    # 관리자 화면에서 고친 메뉴 (id = 메뉴 id, data = 고친 값 JSON). config.py의 메뉴 위에 덮어써요
+    db.conn.execute("""CREATE TABLE IF NOT EXISTS menu_settings (
+        id          TEXT    PRIMARY KEY,
+        data        TEXT    NOT NULL
+    )""")
+    # 빈자리 알림: 원하는 날(·시간)이 꽉 찼을 때 신청 → 자리가 나면 문자
+    # start: 원하는 시작 시간(분). NULL이면 그날 아무 시간이나
+    # status: waiting(기다리는 중) / notified(문자 보냄) / canceled
+    db.conn.execute(f"""CREATE TABLE IF NOT EXISTS waitlist (
+        id          {idcol},
+        date        TEXT    NOT NULL,
+        menu        TEXT    NOT NULL,
+        start       INTEGER,
+        name        TEXT    NOT NULL,
+        phone       TEXT    NOT NULL,
+        status      TEXT    NOT NULL,
+        created_at  TEXT    NOT NULL,
+        notified_at TEXT
+    )""")
+    db.conn.execute("CREATE INDEX IF NOT EXISTS idx_waitlist_date ON waitlist(date, status)")

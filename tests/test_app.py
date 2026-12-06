@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos, booking_changes RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos, booking_changes, menu_settings, waitlist RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -1231,3 +1231,135 @@ def test_owner_is_told_about_customer_changes(client):
     kinds = [c["kind"] for c in data["changes"]]
     assert kinds == ["change", "cancel"] and data["changes"][0]["name"] == "테스트" and "→" in data["changes"][0]["detail"]
     assert data["latest_change_id"] == data["changes"][-1]["id"]
+
+
+# ===== 관리자: 예약 옮기기 · 노쇼 · 메뉴 고치기 · 빈자리 알림 =====
+def owner_booking_id(client, date):
+    return client.get(f"/api/owner/bookings?date={date}").get_json()["bookings"][0]["id"]
+
+
+def test_owner_moves_booking_keeps_code(client):
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am)).get_json()
+    login(client)
+    day = open_day(am)
+    bid = owner_booking_id(client, day)
+    slots = client.get(f"/api/owner/bookings/{bid}/slots").get_json()["days"]
+    assert any(t["start"] == 14 * 60 and t["available"] for t in slots[day])  # 자기 자리는 비어 있는 걸로 봐요
+    mv = client.post(f"/api/owner/bookings/{bid}/move", json={"date": day, "start": 16 * 60})
+    assert mv.status_code == 200 and "예약 변경 안내" in mv.get_json()["sms"]
+    b = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"][0]
+    assert b["start"] == 16 * 60 and b["code"] == r["booking"]["code"]
+    assert client.post(f"/api/owner/bookings/{bid}/move", json={"date": day, "start": 16 * 60}).status_code == 400
+
+
+def test_owner_move_rejects_full_slot(client):
+    am = client.app_module
+    client.post("/api/bookings", json=booking(am, designer="suah"))
+    client.post("/api/bookings", json=booking(am, designer="harin", start=16 * 60, phone="010-2222-3333"))
+    client.post("/api/bookings", json=booking(am, designer="suah", start=16 * 60, phone="010-4444-5555"))
+    login(client)
+    day = open_day(am)
+    first = [b for b in client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"] if b["start"] == 14 * 60][0]
+    r = client.post(f"/api/owner/bookings/{first['id']}/move", json={"date": day, "start": 16 * 60})
+    assert r.status_code == 400
+
+
+def test_noshow_mark_and_count(client, monkeypatch):
+    am = client.app_module
+    day = open_day(am)
+    client.post("/api/bookings", json=booking(am))
+    client.post("/api/bookings", json=booking(am, start=17 * 60, designer="harin"))
+    login(client)
+    rows = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"]
+    first = rows[0]
+    assert client.post(f"/api/owner/bookings/{first['id']}/noshow", json={"on": True}).status_code == 400  # 아직 시간 전
+    later = am.now_kst() + timedelta(days=10)
+    monkeypatch.setattr(am, "now_kst", lambda: later)
+    assert client.post(f"/api/owner/bookings/{first['id']}/noshow", json={"on": True}).status_code == 200
+    rows = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"]
+    other = [b for b in rows if b["id"] != first["id"]][0]
+    assert other["noshow_count"] == 1
+    assert [b for b in rows if b["id"] == first["id"]][0]["status"] == "noshow"
+    assert client.post(f"/api/owner/bookings/{first['id']}/noshow", json={"on": False}).status_code == 200
+    rows = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"]
+    assert all(b["noshow_count"] == 0 for b in rows)
+
+
+def test_owner_edits_menu_price_and_hides(client):
+    am = client.app_module
+    assert client.get("/api/owner/menu").status_code == 401
+    login(client)
+    menu = {m["id"]: m for m in client.get("/api/owner/menu").get_json()["menu"]}
+    gel = menu["gel_one"]
+    r = client.put("/api/owner/menu/gel_one", json={**gel, "price": 45000, "min": 50})
+    assert r.status_code == 200
+    cfg = {m["id"]: m for m in client.get("/api/config").get_json()["menu"]}
+    assert cfg["gel_one"]["price"] == 45000 and cfg["gel_one"]["min"] == 50
+    b = client.post("/api/bookings", json=booking(am)).get_json()
+    assert b["booking"]["price"] == "45,000원"
+    # 숨기면 손님 화면에서 빠지고 예약도 안 돼요
+    client.put("/api/owner/menu/gel_one", json={**gel, "hidden": True})
+    assert "gel_one" not in {m["id"] for m in client.get("/api/config").get_json()["menu"]}
+    assert client.post("/api/bookings", json=booking(am, start=17 * 60)).status_code == 400
+    # 처음 값으로 되돌리기
+    client.post("/api/owner/menu/gel_one/restore")
+    cfg = {m["id"]: m for m in client.get("/api/config").get_json()["menu"]}
+    assert cfg["gel_one"]["price"] == 40000
+    # 새 메뉴 추가 (같은 종류 뒤에 붙어요)
+    r = client.post("/api/owner/menu", json={"name": "젤 제거", "cat": "손 젤", "min": 20, "price": 10000})
+    assert r.status_code == 200
+    ids = [m["id"] for m in client.get("/api/config").get_json()["menu"]]
+    new_id = [i for i in ids if i.startswith("m_")][0]
+    assert ids.index(new_id) == ids.index("art69") + 1
+    assert client.post("/api/bookings", json=booking(am, menu=new_id, start=17 * 60)).status_code == 201
+    assert client.put("/api/owner/menu/gel_one", json={**gel, "price": "abc"}).status_code == 400
+    assert client.put("/api/owner/menu/gel_one", json={**gel, "name": ""}).status_code == 400
+
+
+def test_waitlist_notified_on_cancel(client):
+    am = client.app_module
+    day = open_day(am)
+    # 14시를 두 선생님 모두 채워요
+    client.post("/api/bookings", json=booking(am, designer="suah"))
+    client.post("/api/bookings", json=booking(am, designer="harin", phone="010-2222-3333"))
+    w = {"menu": "gel_one", "date": day, "start": 14 * 60, "name": "대기손님", "phone": "010-7777-8888", "agree": True}
+    assert client.post("/api/waitlist", json=w).status_code == 201
+    assert client.post("/api/waitlist", json=w).get_json().get("already")
+    assert client.post("/api/waitlist", json={**w, "agree": False}).status_code == 400
+    login(client)
+    data = client.get(f"/api/owner/bookings?date={day}").get_json()
+    assert data["waitlist"][0]["status"] == "waiting" and data["waitlist"][0]["time_label"] == "오후 2:00"
+    r = client.post(f"/api/owner/bookings/{data['bookings'][0]['id']}/cancel")
+    assert r.get_json()["waitlist_notified"] == 1
+    data = client.get(f"/api/owner/bookings?date={day}").get_json()
+    assert data["waitlist"][0]["status"] == "notified"
+    db = am.database.connect()
+    try:
+        msg = db.fetchone("SELECT text FROM messages WHERE kind = 'waitlist'")
+    finally:
+        db.close()
+    assert "빈자리가 생겼어요" in msg["text"] and f"date={day}" in msg["text"]
+
+
+def test_waitlist_rejects_free_slot(client):
+    am = client.app_module
+    day = open_day(am)
+    w = {"menu": "gel_one", "date": day, "name": "대기", "phone": "010-7777-8888", "agree": True}
+    assert client.post("/api/waitlist", json=w).status_code == 400              # 빈 시간이 있는 날 '아무 시간이나'
+    assert client.post("/api/waitlist", json={**w, "start": 15 * 60}).status_code == 400  # 비어 있는 시간
+
+
+def test_waitlist_limit_per_phone(client):
+    am = client.app_module
+    days = [d["date"] for d in client.get("/api/config").get_json()["days"] if not d["closed"]][1:5]
+    for i, d in enumerate(days):
+        db = am.database.connect()
+        try:  # 14시를 꽉 채워 둬요 (예약 횟수 제한을 피하려고 장부에 바로 넣어요)
+            for des in ("suah", "harin"):
+                db.execute('INSERT INTO bookings (date, start, "end", designer, menu, name, phone, source, status, created_at) '
+                           "VALUES (?, 840, 880, ?, 'gel_one', '꽉', '010-2000-0001', 'phone', 'booked', '2026-01-01')", (d, des))
+        finally:
+            db.close()
+        r = client.post("/api/waitlist", json={"menu": "gel_one", "date": d, "start": 840, "name": "대기", "phone": "010-7777-8888", "agree": True})
+        assert r.status_code == (201 if i < 3 else 400), r.get_json()

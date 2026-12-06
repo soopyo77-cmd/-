@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let ownerDate = null;
 let bookings = [];
+let waitlist = [];   // 그날 빈자리 알림을 신청한 손님
 let counts = {};
 let smsFor = null;
 let formStarted = false;
@@ -359,6 +360,7 @@ async function loadLedger() {
     ownerDate = data.date;
     if (!calMonth || ym(ownerDate) !== calMonth) calMonth = ym(ownerDate);
     bookings = data.bookings;
+    waitlist = data.waitlist || [];
     counts = data.counts || {};
     renderLedger();
     loadMonth();
@@ -394,6 +396,33 @@ function renderLedger() {
     if (!mine.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "예약 없음"; ledger.append(p); continue; }
     for (const b of mine) ledger.append(card(b));
   }
+  if (waitlist.length) ledger.append(waitBlock());
+}
+
+// 빈자리 알림을 신청한 손님 (취소·변경으로 자리가 나면 자동으로 문자가 가요)
+function waitBlock() {
+  const box = document.createElement("div"); box.className = "wait-admin";
+  const h = document.createElement("h3"); h.textContent = `🔔 빈자리 대기 ${waitlist.length}명`;
+  const hint = document.createElement("p"); hint.className = "hint";
+  hint.textContent = "이 날 예약이 취소되거나 바뀌어서 자리가 나면, 신청한 손님에게 자동으로 문자가 가요.";
+  box.append(h, hint);
+  for (const w of waitlist) {
+    const el = document.createElement("div"); el.className = "card wait-card" + (w.status === "notified" ? " canceled" : "");
+    const top = document.createElement("div"); top.className = "card-top";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = w.time_label;
+    const who = document.createElement("span"); who.className = "who"; who.textContent = w.name;
+    top.append(t, who, tag(w.status === "notified" ? "알림 보냄" : "기다리는 중", w.status === "notified" ? "gray" : ""));
+    const meta = document.createElement("div"); meta.className = "meta"; meta.textContent = `${w.menu_name} · ${w.phone}`;
+    const row = document.createElement("div"); row.className = "row";
+    const call = document.createElement("a"); call.className = "btn small ghost"; call.href = "tel:" + w.phone.replace(/\D/g, ""); call.textContent = "📞 전화";
+    row.append(call, confirmButton("삭제", "정말 삭제할까요?", "danger", async () => {
+      try { await api(`/api/owner/waitlist/${w.id}`, { method: "DELETE" }); } catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+    el.append(top, meta, row);
+    box.append(el);
+  }
+  return box;
 }
 
 function confirmButton(label, confirmLabel, cls, action) {
@@ -410,12 +439,14 @@ function confirmButton(label, confirmLabel, cls, action) {
 
 function card(b) {
   const el = document.createElement("div");
-  el.className = "card" + (b.status === "canceled" ? " canceled" : "");
+  el.className = "card" + (b.status === "canceled" ? " canceled" : b.status === "noshow" ? " canceled noshow" : "");
   const top = document.createElement("div"); top.className = "card-top";
   const t = document.createElement("span"); t.className = "t"; t.textContent = b.time_label;
   const who = document.createElement("span"); who.className = "who"; who.textContent = b.name;
   top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
   if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
+  if (b.status === "noshow") top.append(tag("노쇼", "cancel"));
+  if (b.noshow_count) top.append(tag(`⚠ 노쇼 ${b.noshow_count}회`, "warn"));
   if (b.reviewed) top.append(tag("★ 리뷰 완료"));
   const meta = document.createElement("div"); meta.className = "meta";
   meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
@@ -439,8 +470,31 @@ function card(b) {
       try { await api(`/api/owner/bookings/${b.id}/remind`, { method: "POST" }); showStatus($("ownerStatus"), "ok", "알림 문자를 보냈어요."); smsFor = b.id; await loadLedger(); }
       catch (e) { showStatus($("ownerStatus"), "err", e.message); }
     });
-    row.append(remind, confirmButton("예약 취소", "정말 취소할까요?", "danger", async () => {
-      try { await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" }); showStatus($("ownerStatus"), "ok", `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.`); smsFor = b.id; }
+    if (b.started) {
+      // 예약 시간이 지났으면: 안 온 손님 표시
+      row.append(confirmButton("노쇼 표시", "안 오셨나요? 한 번 더", "danger", async () => {
+        try { await api(`/api/owner/bookings/${b.id}/noshow`, { method: "POST", body: JSON.stringify({ on: true }) }); showStatus($("ownerStatus"), "ok", `${b.name} 님을 노쇼로 표시했어요. 다음 예약 때 ⚠ 표시가 보여요.`); }
+        catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+        loadLedger();
+      }));
+    } else {
+      const move = document.createElement("button");
+      move.type = "button"; move.className = "btn small ghost"; move.textContent = "시간 변경";
+      move.addEventListener("click", () => openMove(b));
+      row.append(remind, move);
+    }
+    row.append(confirmButton("예약 취소", "정말 취소할까요?", "danger", async () => {
+      try {
+        const r = await api(`/api/owner/bookings/${b.id}/cancel`, { method: "POST" });
+        showStatus($("ownerStatus"), "ok", `${b.name} 님 예약을 취소하고 취소 문자를 보냈어요.` + (r.waitlist_notified ? ` 빈자리를 기다리던 손님 ${r.waitlist_notified}명에게 알림 문자도 보냈어요.` : ""));
+        smsFor = b.id;
+      }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    }));
+  } else if (b.status === "noshow") {
+    row.append(confirmButton("노쇼 표시 취소", "표시를 지울까요?", "ghost", async () => {
+      try { await api(`/api/owner/bookings/${b.id}/noshow`, { method: "POST", body: JSON.stringify({ on: false }) }); showStatus($("ownerStatus"), "ok", "노쇼 표시를 지웠어요."); }
       catch (e) { showStatus($("ownerStatus"), "err", e.message); }
       loadLedger();
     }));
@@ -465,13 +519,142 @@ function renderSms() {
   for (const m of b.messages) {
     const ph = document.createElement("div"); ph.className = "phone";
     const from = document.createElement("span"); from.className = "from";
-    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림" }[m.kind] || "문자") + (m.status === "practice" ? " · 연습(실제 발송 안 함)" : "");
+    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림", change: "예약 변경" }[m.kind] || "문자") + (m.status === "practice" ? " · 연습(실제 발송 안 함)" : "");
     const bub = document.createElement("div"); bub.className = "bubble"; bub.textContent = m.text;
     const st = document.createElement("span"); st.className = "stamp"; st.textContent = m.sent_at.replace("T", " ").slice(0, 16);
     ph.append(from, bub, st);
     list.append(ph);
   }
 }
+
+// ===== 예약 시간 변경 (전화로 "시간 바꿔 주세요" 할 때) =====
+let moving = null;       // 옮기는 예약
+let moveDays = {};       // 날짜 → 시간 목록
+let moveStart = null;
+const moveDialog = $("moveDialog");
+function openMove(b) {
+  moving = b; moveStart = null;
+  $("moveNow").textContent = `지금: ${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name}`;
+  const cfg = BookingForm.getConfig();
+  const ms = $("moveMenu"); ms.replaceChildren();
+  const menuList = cfg.menu.some(m => m.id === b.menu) ? cfg.menu : [{ id: b.menu, name: b.menu_name }, ...cfg.menu];
+  for (const m of menuList) { const o = document.createElement("option"); o.value = m.id; o.textContent = m.name + (m.min ? ` (${m.min}분)` : ""); ms.append(o); }
+  ms.value = b.menu;
+  const ds = $("moveDate"); ds.replaceChildren();
+  for (const d of cfg.days) {
+    const o = document.createElement("option"); o.value = d.date; o.textContent = d.label + (d.closed ? " (휴무)" : ""); o.disabled = d.closed; ds.append(o);
+  }
+  ds.value = cfg.days.some(d => d.date === b.date) ? b.date : cfg.days[0].date;
+  $("moveStatus").hidden = true;
+  moveDialog.showModal();
+  loadMoveSlots();
+}
+async function loadMoveSlots() {
+  $("moveTimes").replaceChildren(); $("moveHint").textContent = "빈 시간을 불러오는 중이에요…"; moveStart = null; renderMoveTimes();
+  try {
+    const data = await api(`/api/owner/bookings/${moving.id}/slots?menu=${encodeURIComponent($("moveMenu").value)}`);
+    moveDays = data.days || {};
+  } catch (e) { moveDays = {}; showStatus($("moveStatus"), "err", e.message); }
+  renderMoveTimes();
+}
+function renderMoveTimes() {
+  const box = $("moveTimes"); box.replaceChildren();
+  const times = moveDays[$("moveDate").value] || [];
+  for (const t of times) {
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "time"; btn.textContent = t.label;
+    btn.disabled = !t.available; btn.setAttribute("aria-pressed", String(moveStart === t.start));
+    btn.addEventListener("click", () => { moveStart = t.start; renderMoveTimes(); });
+    box.append(btn);
+  }
+  if (times.length) $("moveHint").textContent = times.some(t => t.available) ? "" : "이 날은 빈 시간이 없어요.";
+  $("moveSave").disabled = moveStart === null;
+}
+$("moveMenu").addEventListener("change", loadMoveSlots);
+$("moveDate").addEventListener("change", () => { moveStart = null; renderMoveTimes(); });
+$("moveClose").addEventListener("click", () => moveDialog.close());
+$("moveSave").addEventListener("click", async () => {
+  const btn = $("moveSave"); btn.disabled = true; btn.textContent = "바꾸는 중…";
+  try {
+    const r = await api(`/api/owner/bookings/${moving.id}/move`, { method: "POST", body: JSON.stringify({ menu: $("moveMenu").value, date: $("moveDate").value, start: moveStart }) });
+    moveDialog.close();
+    showStatus($("ownerStatus"), "ok", `${moving.name} 님 예약을 ${r.booking.date_label} ${r.booking.time_label}(으)로 옮기고 변경 문자를 보냈어요.` + (r.waitlist_notified ? ` 빈자리를 기다리던 손님 ${r.waitlist_notified}명에게 알림 문자도 보냈어요.` : ""));
+    smsFor = moving.id; ownerDate = r.date;
+    loadLedger();
+  } catch (e) { showStatus($("moveStatus"), "err", e.message); loadMoveSlots(); }
+  finally { btn.textContent = "이 시간으로 변경"; btn.disabled = moveStart === null; }
+});
+
+// ===== 메뉴·가격 관리 =====
+let menuItems = [];
+let menuEditing = null;   // 고치는 메뉴 (새 메뉴면 null)
+const won = n => Number(n).toLocaleString("ko-KR") + "원";
+async function loadMenuAdmin() {
+  try { const d = await api("/api/owner/menu"); setMenuItems(d); }
+  catch (e) { showStatus($("menuStatus"), "err", e.message); }
+}
+function setMenuItems(d) {
+  menuItems = d.menu || [];
+  const dl = $("mCats"); dl.replaceChildren();
+  for (const c of d.cats || []) { const o = document.createElement("option"); o.value = c; dl.append(o); }
+  renderMenuAdmin();
+}
+function renderMenuAdmin() {
+  const box = $("menuAdmin"); box.replaceChildren();
+  let cat = null;
+  for (const m of menuItems) {
+    if (m.cat !== cat) { cat = m.cat; const h = document.createElement("h3"); h.className = "menu-cat"; h.textContent = cat; box.append(h); }
+    const row = document.createElement("button"); row.type = "button"; row.className = "menu-row" + (m.hidden ? " hidden-menu" : "");
+    const name = document.createElement("span"); name.className = "mr-name"; name.textContent = m.name;
+    const info = document.createElement("span"); info.className = "mr-info";
+    info.textContent = `${m.min}분 · ${won(m.price)}${m.price_from ? "~" : ""}` + (m.member_price ? ` · 정액권 ${won(m.member_price)}` : "");
+    const tags = document.createElement("span"); tags.className = "mr-tags";
+    if (m.hidden) tags.append(tag("숨김", "gray"));
+    if (m.custom) tags.append(tag("새 메뉴"));
+    else if (m.changed) tags.append(tag("고침"));
+    const edit = document.createElement("span"); edit.className = "mr-edit"; edit.textContent = "고치기 ›";
+    row.append(name, tags, info, edit);
+    row.addEventListener("click", () => openMenuEdit(m));
+    box.append(row);
+  }
+}
+function openMenuEdit(m) {
+  menuEditing = m;
+  $("menuDialogTitle").textContent = m ? "메뉴 고치기" : "새 메뉴 추가";
+  $("mName").value = m ? m.name : ""; $("mShort").value = m && m.short || ""; $("mCat").value = m ? m.cat : "";
+  $("mMin").value = m ? m.min : 60; $("mPrice").value = m ? m.price : ""; $("mMember").value = m && m.member_price || "";
+  $("mFrom").checked = !!(m && m.price_from); $("mHidden").checked = !!(m && m.hidden);
+  $("menuRestore").hidden = !(m && !m.custom && m.changed);
+  $("menuDialogStatus").hidden = true;
+  $("menuDialog").showModal();
+}
+$("menuAddBtn").addEventListener("click", () => openMenuEdit(null));
+$("menuClose").addEventListener("click", () => $("menuDialog").close());
+$("menuForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = { name: $("mName").value, short: $("mShort").value, cat: $("mCat").value, min: $("mMin").value,
+    price: $("mPrice").value, member_price: $("mMember").value, price_from: $("mFrom").checked, hidden: $("mHidden").checked };
+  const btn = $("menuSave"); btn.disabled = true;
+  try {
+    const d = menuEditing
+      ? await api(`/api/owner/menu/${encodeURIComponent(menuEditing.id)}`, { method: "PUT", body: JSON.stringify(body) })
+      : await api("/api/owner/menu", { method: "POST", body: JSON.stringify(body) });
+    setMenuItems(d);
+    $("menuDialog").close();
+    showStatus($("menuStatus"), "ok", `${body.name} 메뉴를 저장했어요. 손님 예약 화면에 바로 반영돼요.`);
+    refreshBookingMenu();
+  } catch (err) { showStatus($("menuDialogStatus"), "err", err.message); }
+  finally { btn.disabled = false; }
+});
+$("menuRestore").addEventListener("click", async () => {
+  try {
+    const d = await api(`/api/owner/menu/${encodeURIComponent(menuEditing.id)}/restore`, { method: "POST" });
+    setMenuItems(d); $("menuDialog").close();
+    showStatus($("menuStatus"), "ok", "처음 값으로 되돌렸어요.");
+    refreshBookingMenu();
+  } catch (err) { showStatus($("menuDialogStatus"), "err", err.message); }
+});
+// 전화 예약 양식의 메뉴도 새 가격으로 (다시 불러와요)
+function refreshBookingMenu() { if (BookingForm.reload) BookingForm.reload().catch(() => {}); }
 
 // ===== 시작 =====
 (async () => {
@@ -549,7 +732,7 @@ function showNew(list) {
     const text = document.createElement("span");
     text.textContent = b.kind === "change" ? `${b.name} · ${b.detail}`
       : b.kind === "cancel" ? `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name}`
-      : `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name} (${b.designer_name})`;
+      : `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name} (${b.designer_name})` + (b.noshow_count ? ` · ⚠ 노쇼 ${b.noshow_count}회` : "");
     item.append(title, text);
     item.addEventListener("click", () => {
       ownerDate = b.date; loadLedger();
@@ -718,11 +901,12 @@ $("adminMenuBtn").addEventListener("click", () => adminDrawer.showModal());
 $("adminMenuClose").addEventListener("click", () => adminDrawer.close());
 adminDrawer.addEventListener("click", e => { if (e.target === adminDrawer) adminDrawer.close(); });
 function showView() {
-  const want = { "#reviews": "reviews", "#home": "home" }[location.hash] || "main";
+  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu" }[location.hash] || "main";
   document.querySelectorAll(".owner-panel").forEach(p => { p.hidden = p.dataset.view !== want; });
   document.querySelectorAll("#adminNav a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
   if (want === "reviews") loadReviews();
   if (want === "home") loadDesigns();
+  if (want === "menu") loadMenuAdmin();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("#adminNav a").forEach(a => a.addEventListener("click", e => {

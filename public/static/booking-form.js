@@ -171,6 +171,7 @@ const BookingForm = (() => {
         ? `줄이 그어진 시간은 이미 예약이 있거나, ${durationText(menuOf(pick.menu).min)} 시술이 영업시간 안에 끝나지 않는 시간이에요.`
         : "이 날은 예약 가능한 시간이 없어요. 다른 날짜를 골라 주세요.");
     }
+    if (opts.onTimes) opts.onTimes({ menu: pick.menu, date: pick.date, times: loading ? [] : times, loading });  // 빈자리 알림 칸
     const chosen = times.find(t => t.start === pick.start);
     $("pickTime").textContent = chosen ? chosen.label : (wantStart !== null && !pick.menu ? timeLabel(wantStart) : "");
     renderSummary();
@@ -298,5 +299,16 @@ const BookingForm = (() => {
     if (pick.menu) loadTimes(); else render();
   }
 
-  return { start, reset, fill, getConfig: () => config };
+  // 관리자가 메뉴·가격을 고친 뒤 메뉴를 다시 불러와요
+  async function reload() {
+    const r = await fetch("/api/config", { cache: "no-store" });
+    const data = await r.json();
+    if (!r.ok || !data.menu) return;
+    config = data;
+    for (const k in cache) delete cache[k];
+    if (pick.menu && !menuOf(pick.menu)) { pick.menu = null; pick.start = null; }
+    if (pick.menu) loadTimes(true); else render();
+  }
+
+  return { start, reset, fill, reload, getConfig: () => config };
 })();

@@ -92,6 +92,21 @@ def remind_text(b):
     return "\n".join(lines)
 
 
+def waitlist_text(w, start=None):
+    """빈자리 알림. start: 원하던 시간 (아무 시간이나면 None)."""
+    when = f"{date_label(w['date'])} {time_label(start)}" if start is not None else date_label(w["date"])
+    link = f"{SHOP['site_url']}/book?date={w['date']}&menu={w['menu']}" + (f"&time={start}" if start is not None else "")
+    return "\n".join([
+        f"[{SHOP['name']}] 빈자리 알림",
+        "",
+        f"{w['name']} 고객님, 신청하신 {when}에 빈자리가 생겼어요.",
+        "먼저 예약하시는 분께 자리가 돌아가요.",
+        "",
+        f"예약하기 👉🏻 {link}",
+        f"문의: {SHOP['phone']}",
+    ])
+
+
 def mask_phone(phone):
     """010-1234-5678 → 010-****-5678"""
     parts = str(phone).split("-")
