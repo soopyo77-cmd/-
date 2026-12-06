@@ -153,7 +153,10 @@ body.site { background: radial-gradient(130% 55% at 50% -8%, var(--glow) 0%, tra
 /* 구역 사이 선: 가운데가 진하고 양 끝이 사라지는 샴페인 골드 선 */
 .site .wrap > .step + .step, .site .wrap .wrap > .step + .step, .site .home-hero + .step {
   border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 70%, transparent), transparent) 1; }
-.site .step h2 .n { color: var(--gold); font-style: italic; }
+/* 큰 메뉴 번호: 가는 금색 동그라미 안에 작은 숫자 (과하지 않게) */
+.site .step h2 .n { display: inline-grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; min-width: 0; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--gold) 75%, transparent); color: var(--gold); font-family: var(--body); font-style: normal;
+  font-weight: 600; font-size: 0.74rem; line-height: 1; letter-spacing: 0; font-variant-numeric: lining-nums tabular-nums; }
 
 /* 고르는 칸: 크림색, 더 둥글게, 아주 옅은 장밋빛 그림자 */
 .site .opt, .site .day, .site .time, .site .chip { background: var(--paper); border-color: var(--line);
