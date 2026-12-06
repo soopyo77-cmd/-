@@ -582,6 +582,14 @@ function reviewAdminCard(r) {
     catch (e) { showStatus($("reviewStatus"), "err", e.message); }
     loadReviews();
   }));
-  el.append(top, meta, text, row);
+  el.append(top, meta, text);
+  if (r.photos && r.photos.length) {
+    el.append(ReviewPhotos.strip(r.photos, { onDelete: async p => {
+      try { await api(`/api/owner/reviews/photos/${p.id}`, { method: "DELETE" }); showStatus($("reviewStatus"), "ok", "사진을 지웠어요."); }
+      catch (e) { showStatus($("reviewStatus"), "err", e.message); }
+      loadReviews();
+    } }));
+  }
+  el.append(row);
   return el;
 }

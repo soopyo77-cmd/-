@@ -16,6 +16,7 @@ function reviewCard(r) {
   const text = document.createElement("p"); text.className = "rv-text"; text.textContent = r.text;
   if (r.id === newId) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방금 남긴 리뷰"; top.append(t); }
   el.append(top, meta, text);
+  if (r.photos && r.photos.length) el.append(ReviewPhotos.strip(r.photos));
   return el;
 }
 

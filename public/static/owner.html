@@ -12,19 +12,18 @@
 <link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
 <link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/site.css">
 <link rel="manifest" href="/static/owner.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 </head>
-<body>
+<body class="site owner-page">
+<header class="topbar owner-topbar" id="topBar">
+  <span class="tb-side">동탄호수점<br><b>관리자</b></span>
+  <h1 class="tb-logo">TANRY</h1>
+  <button class="btn small ghost tb-out" id="logoutBtn" type="button" hidden>로그아웃</button>
+</header>
 <div class="wrap">
-  <header class="top-bar" id="topBar">
-    <div class="brand">
-      <h1 class="logo-mini">TANRY</h1>
-      <p class="brand-sub"><b>동탄호수점</b> · 관리자 화면</p>
-    </div>
-    <button class="btn small ghost" id="logoutBtn" type="button" hidden>로그아웃</button>
-  </header>
 
   <!-- 로그인 화면 로고 -->
   <header class="logo-block login-logo" id="loginLogo" hidden>
@@ -160,6 +159,7 @@
 </dialog>
 
 <script src="/static/booking-form.js"></script>
+<script src="/static/review-photos.js"></script>
 <script src="/static/owner.js"></script>
 </body>
 </html>

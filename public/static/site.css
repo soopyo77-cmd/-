@@ -92,3 +92,17 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 /* ----- 내 예약·리뷰 카드 조금 부드럽게 ----- */
 .site .bk-card { border-radius: 16px; border-left-width: 1px; border-color: var(--line); }
 .site .rv-summary .btn { width: 100%; }
+
+/* ----- 개인정보처리방침 ----- */
+.site .policy h2 { font-size: 1.02rem; margin-top: 14px; }
+.site .policy th { background: var(--paper); }
+
+/* ----- 관리자 화면: 같은 위쪽 막대, 넓은 화면에서도 쓰기 좋게 ----- */
+.owner-topbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-left: max(16px, env(safe-area-inset-left), calc(50% - 310px)); padding-right: max(12px, env(safe-area-inset-right), calc(50% - 310px)); }
+.owner-topbar[hidden] { display: none; }
+.owner-topbar .tb-logo { margin: 0 -0.3em 0 0; }
+.tb-side { font-size: 0.74rem; line-height: 1.25; color: var(--muted); }
+.tb-side b { color: var(--fg); font-size: 0.86rem; }
+.tb-out { grid-column: 3; justify-self: end; }
+.owner-page .login-logo { padding-top: 40px; }
+.site .policy th { white-space: nowrap; width: 1%; }

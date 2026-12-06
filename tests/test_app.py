@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events, reviews RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -941,3 +941,88 @@ def test_basic_review_sentence_joins_points_naturally():
     for kind in ai_review.BY_KIND.values():
         for p in kind + ai_review.COMMON:
             assert p in ai_review.FORMS, p
+
+
+def jpeg_with_gps(size=(2400, 1600)):
+    """위치 정보(GPS EXIF)가 들어간 큰 사진을 만들어요."""
+    import io
+    from PIL import Image
+    im = Image.new("RGB", size, (200, 120, 160))
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (37.0, 12.0, 0.0)}  # GPS
+    exif[0x0110] = "TestPhone"
+    out = io.BytesIO()
+    im.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+def post_review_with_photos(client, token, files, text="사진이랑 같이 남겨요"):
+    import io
+    import json as _json
+    data = {"data": _json.dumps({"token": token, "rating": 5, "text": text}),
+            "photos": [(io.BytesIO(b), f"p{i}.jpg") for i, b in enumerate(files)]}
+    return client.post("/api/reviews", data=data, content_type="multipart/form-data")
+
+
+def test_review_with_photos_strips_location_and_resizes(client):
+    import io
+    from PIL import Image
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    raw = jpeg_with_gps()
+    assert b"TestPhone" in raw
+    r = post_review_with_photos(client, token, [raw, raw])
+    assert r.status_code == 200, r.get_json()
+    pics = r.get_json()["review"]["photos"]
+    assert len(pics) == 2
+
+    listed = client.get("/api/reviews").get_json()["reviews"][0]["photos"]
+    assert [p["url"] for p in listed] == [p["url"] for p in pics]
+    img = client.get(pics[0]["url"])
+    assert img.status_code == 200 and img.mimetype == "image/jpeg"
+    assert "public" in img.headers["Cache-Control"]
+    with Image.open(io.BytesIO(img.data)) as im:
+        assert max(im.size) == 1280 and not im.getexif()  # 줄이고, 위치·기종 정보 없음
+    assert b"TestPhone" not in img.data
+
+    # 내 예약 확인 화면에도 사진이 보여요
+    assert len(client.get(f"/api/my/{token}").get_json()["bookings"][0]["review"]["photos"]) == 2
+
+
+def test_review_photo_rules(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    small = jpeg_with_gps((300, 200))
+    r = post_review_with_photos(client, token, [small] * 4)
+    assert r.status_code == 400 and "3장" in r.get_json()["error"]
+    r = post_review_with_photos(client, token, [b"<script>alert(1)</script>"])
+    assert r.status_code == 400 and "사진" in r.get_json()["error"]
+    assert client.get("/api/reviews").get_json()["count"] == 0  # 사진이 잘못되면 리뷰도 저장 안 해요
+    r = post_review_with_photos(client, token, [b"x" * (7 * 1024 * 1024)])
+    assert r.status_code == 413
+    # 글만 있는 리뷰도 그대로 돼요
+    r = client.post("/api/reviews", json={"token": token, "rating": 5, "text": "사진 없이 써요"})
+    assert r.status_code == 200 and r.get_json()["review"]["photos"] == []
+
+
+def test_hidden_review_photos_and_deletes(client):
+    am = client.app_module
+    client.get("/api/config")
+    token = past_booking(am)
+    pics = post_review_with_photos(client, token, [jpeg_with_gps((300, 200))] * 2).get_json()["review"]["photos"]
+    login(client)
+    rid = client.get("/api/owner/reviews").get_json()["reviews"][0]["id"]
+    client.post(f"/api/owner/reviews/{rid}/hidden", json={"hidden": True})
+    assert client.get(pics[0]["url"]).status_code == 200  # 사장님은 숨긴 리뷰 사진도 봐요
+    client.post("/api/owner/logout")
+    assert client.get(pics[0]["url"]).status_code == 404  # 손님은 못 봐요
+
+    login(client)
+    assert client.delete(f"/api/owner/reviews/photos/{pics[0]['id']}").status_code == 200
+    assert len(client.get("/api/owner/reviews").get_json()["reviews"][0]["photos"]) == 1
+    client.delete(f"/api/owner/reviews/{rid}")
+    conn = am.database.connect()
+    assert conn.fetchone("SELECT COUNT(*) AS n FROM review_photos")["n"] == 0  # 리뷰를 지우면 사진도 지워져요
+    conn.close()

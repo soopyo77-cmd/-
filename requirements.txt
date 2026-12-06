@@ -3,3 +3,4 @@ psycopg[binary]==3.2.9
 tzdata
 anthropic==2.17.0
 segno==1.6.6
+pillow==11.3.0

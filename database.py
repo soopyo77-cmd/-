@@ -218,3 +218,13 @@ def add_reviews_table(db):
         created_at  TEXT    NOT NULL
     )""")
     db.conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_visible ON reviews(hidden, id)")
+    # 리뷰 사진 (리뷰 1개에 3장까지). 사진은 깨끗한 JPEG로 다시 만들어 저장해요 (위치 정보 없음)
+    blob = "BYTEA" if db.postgres else "BLOB"
+    db.conn.execute(f"""CREATE TABLE IF NOT EXISTS review_photos (
+        id          {idcol},
+        review_id   BIGINT  NOT NULL,
+        pos         INTEGER NOT NULL,
+        data        {blob}  NOT NULL,
+        created_at  TEXT    NOT NULL
+    )""")
+    db.conn.execute("CREATE INDEX IF NOT EXISTS idx_review_photos_review ON review_photos(review_id, pos)")

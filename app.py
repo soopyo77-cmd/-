@@ -10,16 +10,19 @@ import os
 import re
 import secrets
 import time
+import json
 from datetime import datetime, timedelta
 from functools import wraps
 from urllib.parse import parse_qsl, quote, urlencode
 from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify, request, send_from_directory, session
+from werkzeug.exceptions import RequestEntityTooLarge
 
 import ai_fill
 import ai_review
 import database
+import photos
 import sms
 from config import DESIGNERS, MENU, SHOP, TIMEZONE, designer_of, menu_of, price_text
 
@@ -468,7 +471,7 @@ def public_booking(b, conn=None):
     if conn is not None:
         r = conn.fetchone("SELECT * FROM reviews WHERE booking_id = ?", (b["id"],))
         problem = review_problem(b)
-        out["review"] = public_review(r) if r else None
+        out["review"] = with_photos(conn, [public_review(r)])[0] if r else None
         out["can_review"] = not problem and not r
         if out["can_review"]:
             out["review_points"] = ai_review.points_for(b["menu"])
@@ -574,6 +577,38 @@ def public_review(r):
             "name": r["name"], "visit_label": f"{y}년 {int(m)}월 방문", "hidden": bool(r["hidden"])}
 
 
+def with_photos(conn, reviews):
+    """리뷰마다 사진 주소 목록(photos)을 붙여요."""
+    ids = [r["id"] for r in reviews]
+    by = {i: [] for i in ids}
+    if ids:
+        marks = ",".join("?" * len(ids))
+        for p in conn.fetchall(f"SELECT id, review_id FROM review_photos WHERE review_id IN ({marks}) ORDER BY review_id, pos, id", ids):
+            by[p["review_id"]].append({"id": p["id"], "url": f"/api/reviews/photos/{p['id']}.jpg"})
+    for r in reviews:
+        r["photos"] = by.get(r["id"], [])
+    return reviews
+
+
+def review_input():
+    """리뷰 등록 요청 읽기: 글만 있으면 JSON, 사진이 있으면 multipart (data = JSON 글자, photos = 사진 파일들)."""
+    if request.mimetype == "multipart/form-data":
+        request.max_content_length = photos.MAX_UPLOAD_BYTES
+        try:
+            data = json.loads(request.form.get("data") or "{}")
+        except ValueError:
+            data = {}
+        files = request.files.getlist("photos")
+        return (data if isinstance(data, dict) else {}), files
+    return (request.get_json(silent=True) or {}), []
+
+
+def delete_review_rows(conn, where, params):
+    """리뷰와 그 사진을 같이 지워요."""
+    conn.execute(f"DELETE FROM review_photos WHERE review_id IN (SELECT id FROM reviews WHERE {where})", params)
+    conn.execute(f"DELETE FROM reviews WHERE {where}", params)
+
+
 @app.get("/reviews")
 def reviews_page():
     return send_from_directory(STATIC_DIR, "reviews.html")
@@ -591,11 +626,11 @@ def api_reviews():
         stat = conn.fetchone("SELECT COUNT(*) AS n, AVG(rating) AS avg FROM reviews WHERE hidden = 0")
         rows = conn.fetchall("SELECT * FROM reviews WHERE hidden = 0 ORDER BY id DESC LIMIT ? OFFSET ?",
                              (REVIEW_PAGE + 1, offset))
+        items = with_photos(conn, [public_review(r) for r in rows[:REVIEW_PAGE]])
     finally:
         conn.close()
     n = int(stat["n"]) if stat else 0
     avg = round(float(stat["avg"]), 1) if n else None
-    items = [public_review(r) for r in rows[:REVIEW_PAGE]]
     for it in items:
         it.pop("hidden")  # 손님 화면에는 필요 없어요
     return jsonify(count=n, average=avg, reviews=items, more=len(rows) > REVIEW_PAGE)
@@ -620,7 +655,10 @@ def review_booking(conn, data, allow_ticket=True):
 @app.post("/api/reviews")
 def api_review_create():
     """방문을 마친 손님만, 예약 1건에 리뷰 1개."""
-    data = request.get_json(silent=True) or {}
+    try:
+        data, files = review_input()
+    except RequestEntityTooLarge:
+        return jsonify(error="사진이 너무 커요. 사진 수를 줄여서 다시 올려 주세요."), 413
     try:
         rating = int(data.get("rating"))
     except (TypeError, ValueError):
@@ -632,6 +670,13 @@ def api_review_create():
         return jsonify(error=f"후기를 {REVIEW_MIN_TEXT}자 이상 써 주세요."), 400
     if len(text) > REVIEW_MAX_TEXT:
         return jsonify(error=f"후기는 {REVIEW_MAX_TEXT}자까지 쓸 수 있어요."), 400
+    files = [f for f in files if f and f.filename is not None][: photos.MAX_PHOTOS + 1]
+    if len(files) > photos.MAX_PHOTOS:
+        return jsonify(error=f"사진은 {photos.MAX_PHOTOS}장까지 올릴 수 있어요."), 400
+    try:
+        pics = [photos.clean(f.read()) for f in files]
+    except photos.PhotoError as e:
+        return jsonify(error=str(e)), 400
     conn = database.connect()
     try:
         b = review_booking(conn, data)
@@ -646,8 +691,11 @@ def api_review_create():
             "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
             (b["id"], b["menu"], menu["name"], b["date"][:7], mask_name(b["name"]), rating, text,
              now_kst().isoformat(timespec="seconds")))
+        for i, pic in enumerate(pics):
+            conn.execute("INSERT INTO review_photos (review_id, pos, data, created_at) VALUES (?, ?, ?, ?)",
+                         (rid, i, pic, now_kst().isoformat(timespec="seconds")))
         r = conn.fetchone("SELECT * FROM reviews WHERE id = ?", (rid,))
-        return jsonify(ok=True, review=public_review(r))
+        return jsonify(ok=True, review=with_photos(conn, [public_review(r)])[0])
     except BookingError as e:
         return jsonify(error=str(e)), e.status
     finally:
@@ -690,12 +738,27 @@ def api_review_delete():
     conn = database.connect()
     try:
         b = review_booking(conn, data, allow_ticket=False)
-        conn.execute("DELETE FROM reviews WHERE booking_id = ?", (b["id"],))
+        delete_review_rows(conn, "booking_id = ?", (b["id"],))
         return jsonify(ok=True)
     except BookingError as e:
         return jsonify(error=str(e)), e.status
     finally:
         conn.close()
+
+
+@app.get("/api/reviews/photos/<int:photo_id>.jpg")
+def api_review_photo(photo_id):
+    """리뷰 사진. 가게에서 숨긴 리뷰의 사진은 사장님(로그인)만 볼 수 있어요."""
+    conn = database.connect()
+    try:
+        p = conn.fetchone("SELECT p.data, r.hidden FROM review_photos p JOIN reviews r ON r.id = p.review_id WHERE p.id = ?", (photo_id,))
+    finally:
+        conn.close()
+    if not p or (p["hidden"] and not owner_logged_in()):
+        return jsonify(error="사진을 찾을 수 없어요."), 404
+    resp = app.response_class(bytes(p["data"]), mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "private, no-store" if p["hidden"] else "public, max-age=600"
+    return resp
 
 
 @app.get("/review")
@@ -1011,9 +1074,10 @@ def api_owner_reviews():
     conn = database.connect()
     try:
         rows = conn.fetchall("SELECT * FROM reviews ORDER BY id DESC LIMIT 200")
+        items = with_photos(conn, [{**public_review(r), "created_at": r["created_at"]} for r in rows])
     finally:
         conn.close()
-    return jsonify(reviews=[{**public_review(r), "created_at": r["created_at"]} for r in rows])
+    return jsonify(reviews=items)
 
 
 @app.post("/api/owner/reviews/<int:review_id>/hidden")
@@ -1034,7 +1098,19 @@ def api_owner_review_hidden(review_id):
 def api_owner_review_delete(review_id):
     conn = database.connect()
     try:
-        conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+        delete_review_rows(conn, "id = ?", (review_id,))
+    finally:
+        conn.close()
+    return jsonify(ok=True)
+
+
+@app.delete("/api/owner/reviews/photos/<int:photo_id>")
+@owner_required
+def api_owner_review_photo_delete(photo_id):
+    """사진 한 장만 지워요 (리뷰 글은 남아요)."""
+    conn = database.connect()
+    try:
+        conn.execute("DELETE FROM review_photos WHERE id = ?", (photo_id,))
     finally:
         conn.close()
     return jsonify(ok=True)
@@ -1085,7 +1161,7 @@ def privacy_page():
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+                                "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
                                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -1100,7 +1176,7 @@ def add_security_headers(resp):
     for k, v in SECURITY_HEADERS.items():
         resp.headers.setdefault(k, v)
     if request.path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-store"
+        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
 

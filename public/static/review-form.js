@@ -27,7 +27,7 @@ window.ReviewForm = (() => {
     const count = document.createElement("p"); count.className = "hint rv-len"; count.textContent = "0 / 500";
     ta.addEventListener("input", () => { count.textContent = `${ta.value.length} / 500`; });
     const note = document.createElement("p"); note.className = "hint";
-    note.textContent = `이름은 ${maskedName}처럼 가려서 보여요. 휴대폰 번호는 보이지 않아요.`;
+    note.textContent = `이름은 ${maskedName}처럼 가려서 보여요. 휴대폰 번호는 보이지 않아요. 사진은 모든 손님에게 보여요.`;
     const submit = document.createElement("button"); submit.className = "btn"; submit.type = "submit"; submit.textContent = "리뷰 등록하기";
     const status = document.createElement("div"); status.className = "status"; status.hidden = true;
     // 오늘 받은 시술: 예약할 때 고른 시술만 보여줘요 (고를 필요 없어요)
@@ -76,16 +76,31 @@ window.ReviewForm = (() => {
 
     form.append(h, what, pick);
     if (points.length) form.append(assist);
-    form.append(label, count, note, submit, status);
+    const pics = window.ReviewPhotos ? ReviewPhotos.picker() : null;
+    form.append(label, count);
+    if (pics) form.append(pics.el);
+    form.append(note, submit, status);
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!rating) { showStatus(status, "err", "별점을 골라 주세요."); return; }
       if (ta.value.trim().length < 5) { showStatus(status, "err", "후기를 5자 이상 써 주세요."); return; }
+      if (pics && pics.busy()) { showStatus(status, "err", "사진을 준비하고 있어요. 잠시 후 다시 눌러 주세요."); return; }
       submit.disabled = true; submit.textContent = "등록하는 중…";
       try {
-        const r = await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...cred, rating, text: ta.value }) });
+        const blobs = pics ? pics.blobs() : [];
+        const payload = JSON.stringify({ ...cred, rating, text: ta.value });
+        let opts;
+        if (blobs.length) {
+          // 사진이 있으면 글(data)과 사진(photos)을 같이 보내요
+          const fd = new FormData(); fd.append("data", payload);
+          blobs.forEach((b, i) => fd.append("photos", b, `photo${i + 1}.jpg`));
+          opts = { method: "POST", body: fd };
+          submit.textContent = "사진 올리는 중…";
+        } else {
+          opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: payload };
+        }
+        const r = await fetch("/api/reviews", opts);
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "리뷰를 등록하지 못했어요.");
         onDone(data.review);

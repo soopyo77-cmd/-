@@ -360,3 +360,30 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .rv-points .chip.on { background: var(--accent); color: var(--paper); }
 .rv-extra { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--fg); width: 100%; }
 .rv-assist .btn { background: var(--paper); }
+
+/* ----- 리뷰 사진 ----- */
+.rv-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; max-width: 420px; }
+.rv-photo { position: relative; aspect-ratio: 1; }
+.rv-photo > button:first-child { all: unset; display: block; width: 100%; height: 100%; cursor: zoom-in; border-radius: 10px; overflow: hidden; background: var(--accent-soft); }
+.rv-photo > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rv-photo img, .rv-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-photo-pick { display: flex; flex-direction: column; gap: 8px; }
+.rv-photo-title { margin: 0; font-weight: 700; font-size: 0.95rem; }
+.rv-photo-title span { font-weight: 500; color: var(--muted); font-size: 0.84rem; }
+.rv-photo-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 360px; }
+.rv-photo-thumb { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--accent-soft); }
+.rv-photo-add { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; background: var(--paper); color: var(--accent); cursor: pointer; font: inherit; }
+.rv-photo-add span { font-size: 1.9rem; line-height: 1; font-weight: 300; }
+.rv-photo-add small { color: var(--muted); font-size: 0.78rem; }
+.rv-photo-add[hidden] { display: none; }
+.rv-photo-x { position: absolute; top: 4px; right: 4px; min-width: 28px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 0.95rem/1 var(--body); cursor: pointer; }
+.rv-photo-x.armed { background: #c0392b; font-size: 0.75rem; }
+.rv-photo-msg { margin: 0; }
+.rv-lightbox { padding: 0; border: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
+.rv-lightbox::backdrop { background: rgba(0, 0, 0, 0.88); }
+.rv-lightbox[open] { display: grid; place-items: center; }
+.rv-lightbox img { max-width: 100vw; max-height: 100vh; object-fit: contain; }
+.rv-lightbox-x { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 1.6rem; cursor: pointer; }

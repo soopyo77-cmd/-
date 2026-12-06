@@ -25,6 +25,7 @@ function myReview(b) {
   st.setAttribute("role", "img"); st.setAttribute("aria-label", `별점 ${b.review.rating}점`);
   const text = document.createElement("p"); text.className = "rv-text"; text.textContent = b.review.text;
   box.append(h, st, text);
+  if (b.review.photos && b.review.photos.length) box.append(ReviewPhotos.strip(b.review.photos));
   if (b.review.hidden) {
     const note = document.createElement("p"); note.className = "hint"; note.textContent = "가게에서 숨긴 리뷰라 리뷰 보기 화면에는 보이지 않아요.";
     box.append(note);
