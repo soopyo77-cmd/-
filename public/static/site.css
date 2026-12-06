@@ -121,3 +121,4 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .car-dots i { width: 6px; height: 6px; border-radius: 999px; background: var(--line); transition: width 0.25s, background 0.25s; }
 .car-dots i.on { width: 18px; background: var(--accent); }
 @media (min-width: 560px) { .car-slide { flex-basis: 46%; } }
+.home-hero .event #eventText { white-space: pre-line; word-break: keep-all; }

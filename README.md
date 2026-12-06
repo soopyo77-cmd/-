@@ -29,7 +29,7 @@
 
 ## 첫 화면 정보 바꾸기 (`config.py`)
 
-- `SHOP["event"]`: 이벤트 한 줄
+- `SHOP["event"]`: 이벤트 문구 (`\n` 자리에서 줄이 바뀌어요)
 - `SHOP["instagram"]`: 가게 인스타그램 아이디 (예: `tnl_nail`)
 - `SHOP["address"]`, `SHOP["phone"]`: 주소와 전화번호
 - `SHOP["map_url"]`: 지도 주소 (비워두면 네이버 지도에서 가게 이름으로 찾아요)
