@@ -423,4 +423,3 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: live-pulse 1.8s ease-out infinite; }
 .live-dot.off::after { display: none; }
 @keyframes live-pulse { 0% { transform: scale(1); opacity: 0.7; } 80%, 100% { transform: scale(3); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; display: none; } }
