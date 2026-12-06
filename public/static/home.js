@@ -5,7 +5,10 @@ const $ = id => document.getElementById(id);
 fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => {
   if (!data || !data.shop) return;
   const s = data.shop;
-  $("address").textContent = s.address;
+  // 주소는 두 줄로: 도로명·번지 / 건물·층·호수
+  const m = s.address.match(/^(.*?\d+(?:-\d+)?)\s+(.+)$/);
+  if (m) $("address").replaceChildren(m[1], document.createElement("br"), m[2]);
+  else $("address").textContent = s.address;
   // 전화번호를 누르면 바로 전화가 걸려요
   const tel = document.createElement("a");
   tel.href = "tel:" + s.phone.replace(/[^0-9+]/g, "");
