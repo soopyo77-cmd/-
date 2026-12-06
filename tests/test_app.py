@@ -396,7 +396,8 @@ def test_security_headers_are_sent(client):
     for path in ("/", "/book", "/api/config"):
         h = client.get(path).headers
         assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
-        assert "script-src 'self';" in h["Content-Security-Policy"]
+        # 자바스크립트는 우리 파일만. (inline-speculation-rules는 '미리 불러올 화면 목록'만 허용하고, 코드는 실행 못 해요)
+        assert "script-src 'self' 'inline-speculation-rules';" in h["Content-Security-Policy"]
         assert h["X-Content-Type-Options"] == "nosniff"
         assert h["X-Frame-Options"] == "DENY"
 
@@ -428,7 +429,8 @@ def test_pages_have_no_inline_scripts():
     import re
     for page in pathlib.Path(__file__).resolve().parent.parent.joinpath("public/static").glob("*.html"):
         html = page.read_text()
-        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), page.name
+        # 화면 미리 불러오기 목록(speculationrules)은 코드가 아니라서 괜찮아요
+        assert not re.search(r"<script(?![^>]*\bsrc=)(?![^>]*type=\"speculationrules\")[^>]*>", html), page.name
         assert not re.search(r"\son[a-z]+=", html), page.name
 
 
