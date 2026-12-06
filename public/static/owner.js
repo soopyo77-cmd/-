@@ -45,6 +45,7 @@ async function showOwner() {
   startWatching();
   refreshAi();
   loadReviews();
+  loadDesigns();
 }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -593,3 +594,53 @@ function reviewAdminCard(r) {
   el.append(row);
   return el;
 }
+
+
+// ===== 디자인 사진 (첫 화면 슬라이드) =====
+// 사진은 휴대폰·PC에서 먼저 줄인 뒤(ReviewPhotos와 같은 방식) 한 장씩 차례로 올려요
+let designMenusReady = false;
+async function loadDesigns() {
+  try {
+    if (!designMenusReady) {
+      const cfg = await fetch("/api/config").then(r => r.json());
+      for (const m of cfg.menu || []) { const o = document.createElement("option"); o.value = m.id; o.textContent = m.name; $("designMenu").append(o); }
+      designMenusReady = true;
+    }
+    const data = await api("/api/owner/designs");
+    $("designCount").textContent = `${data.designs.length} / ${data.max}장`;
+    const list = $("designList"); list.replaceChildren();
+    if (!data.designs.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "아직 올린 사진이 없어요."; list.append(p); return; }
+    const strip = ReviewPhotos.strip(data.designs, { onDelete: async p => {
+      try { await api(`/api/owner/designs/${p.id}`, { method: "DELETE" }); showStatus($("designStatus"), "ok", "사진을 지웠어요."); }
+      catch (e) { showStatus($("designStatus"), "err", e.message); }
+      loadDesigns();
+    } });
+    strip.classList.add("design-grid");
+    // 사진마다 시술 이름을 아래에 적어줘요
+    [...strip.children].forEach((cell, i) => {
+      const cap = document.createElement("span"); cap.className = "design-cap"; cap.textContent = data.designs[i].menu_name || "시술 없음";
+      cell.append(cap);
+    });
+    list.append(strip);
+  } catch (e) { showStatus($("designStatus"), "err", e.message); }
+}
+
+$("designFile").addEventListener("change", async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (!files.length) return;
+  const label = $("designPickBtn"), st = $("designStatus");
+  label.classList.add("disabled");
+  let ok = 0, fail = "";
+  for (const [i, f] of files.entries()) {
+    showStatus(st, "ok", `사진 올리는 중… (${i + 1}/${files.length})`);
+    try {
+      const blob = await ReviewPhotos.shrink(f);
+      const fd = new FormData(); fd.append("menu", $("designMenu").value); fd.append("photo", blob, "design.jpg");
+      await api("/api/owner/designs", { method: "POST", body: fd, headers: {} });
+      ok++;
+    } catch (err) { fail = err.message; if (/까지/.test(fail)) break; }
+  }
+  label.classList.remove("disabled");
+  showStatus(st, fail ? "err" : "ok", fail ? `${ok}장 올렸어요. ${fail}` : `${ok}장 올렸어요. 첫 화면 슬라이드에 바로 보여요.`);
+  loadDesigns();
+});

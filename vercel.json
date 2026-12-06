@@ -85,7 +85,7 @@
       ]
     },
     {
-      "source": "/api/((?!reviews/photos/).*)",
+      "source": "/api/((?!reviews/photos/|designs/photos/).*)",
       "headers": [
         {
           "key": "Cache-Control",

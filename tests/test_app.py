@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -214,7 +214,7 @@ def test_lash_menus_use_full_names_in_messages(client):
 def test_home_and_booking_pages(client):
     landing = client.get("/").get_data(as_text=True)
     assert "TANRY" in landing and 'href="/dongtan"' in landing
-    assert "오늘 예약 가능한 시간" in client.get("/dongtan").get_data(as_text=True)
+    assert "디자인 둘러보기" in client.get("/dongtan").get_data(as_text=True)
     assert "시술 고르기" in client.get("/book").get_data(as_text=True)
 
 
@@ -1067,3 +1067,50 @@ def test_review_gallery_and_book_this_design(client):
 def test_config_has_naver_review_url(client):
     url = client.get("/api/config").get_json()["shop"]["naver_review_url"]
     assert url.startswith("https://m.place.naver.com/") and "1217475958" in url
+
+
+def post_design(client, raw, menu=""):
+    import io
+    return client.post("/api/owner/designs", data={"menu": menu, "photo": (io.BytesIO(raw), "d.jpg")}, content_type="multipart/form-data")
+
+
+def test_owner_design_photos_and_home_slides(client):
+    import io
+    from PIL import Image
+    am = client.app_module
+    client.get("/api/config")
+    assert client.get("/api/designs").get_json() == {"slides": []}
+    assert post_design(client, jpeg_with_gps()).status_code == 401  # 사장님만
+    login(client)
+    assert post_design(client, jpeg_with_gps(), menu="no_such_menu").status_code == 400
+    assert post_design(client, b"not a photo").status_code == 400
+    assert post_design(client, jpeg_with_gps(), menu="gel_grad").status_code == 200
+    assert post_design(client, jpeg_with_gps((400, 300))).status_code == 200
+
+    # 손님 후기 사진은 디자인 사진 뒤에 붙어요
+    token = past_booking(am)
+    post_review_with_photos(client, token, [jpeg_with_gps((300, 200))])
+    slides = client.get("/api/designs").get_json()["slides"]
+    assert [s["kind"] for s in slides] == ["design", "design", "review"]
+    assert slides[0]["menu"] is None and slides[1]["menu"] == "gel_grad" and slides[1]["menu_name"] == "젤네일 그라데이션"
+    img = client.get(slides[1]["url"])
+    assert img.status_code == 200 and "public" in img.headers["Cache-Control"]
+    with Image.open(io.BytesIO(img.data)) as im:
+        assert max(im.size) == 1280 and not im.getexif()
+
+    owner = client.get("/api/owner/designs").get_json()
+    assert len(owner["designs"]) == 2 and owner["max"] == am.DESIGN_MAX
+    assert client.delete(f"/api/owner/designs/{slides[0]['id']}").status_code == 200
+    assert client.get(slides[0]["url"]).status_code == 404
+    assert [s["kind"] for s in client.get("/api/designs").get_json()["slides"]] == ["design", "review"]
+
+
+def test_design_photo_limit(client, monkeypatch):
+    am = client.app_module
+    monkeypatch.setattr(am, "DESIGN_MAX", 2)
+    login(client)
+    small = jpeg_with_gps((200, 200))
+    assert post_design(client, small).status_code == 200
+    assert post_design(client, small).status_code == 200
+    r = post_design(client, small)
+    assert r.status_code == 400 and "2장" in r.get_json()["error"]

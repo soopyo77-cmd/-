@@ -408,3 +408,12 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .naver-btn img { width: 22px; height: 22px; }
 .rv-lightbox-x { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 999px;
   background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 1.6rem; cursor: pointer; }
+
+/* 관리자: 디자인 사진 */
+.design-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.design-add .field { flex: 1 1 200px; }
+.design-add .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; }
+.design-add .btn.disabled { opacity: 0.5; pointer-events: none; }
+.rv-photos.design-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-width: none; row-gap: 26px; }
+.design-cap { position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; font-size: 0.74rem; color: var(--muted); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

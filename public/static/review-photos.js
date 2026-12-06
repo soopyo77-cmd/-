@@ -126,5 +126,5 @@ window.ReviewPhotos = (() => {
     return el;
   }
 
-  return { picker, strip, open, tile };
+  return { picker, strip, open, tile, shrink };
 })();

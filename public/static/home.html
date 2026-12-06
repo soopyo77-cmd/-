@@ -31,11 +31,12 @@
     <div class="event" id="eventBox" hidden><b>EVENT</b><span id="eventText"></span></div>
   </section>
 
-  <!-- 오늘 예약 가능한 시간 -->
-  <section class="step">
-    <h2>오늘 예약 가능한 시간 <span class="pick" id="todayLabel"></span></h2>
-    <div class="chips" id="todayTimes"></div>
-    <p class="hint" id="todayHint">불러오는 중…</p>
+  <!-- 디자인 사진 슬라이드 (사장님이 올린 디자인 + 손님 후기 사진) -->
+  <section class="step design-box" id="designBox" hidden>
+    <h2>디자인 둘러보기</h2>
+    <div class="carousel" id="designTrack" aria-roledescription="carousel" aria-label="디자인 사진"></div>
+    <div class="car-dots" id="designDots" aria-hidden="true"></div>
+    <p class="hint">사진을 누르면 크게 보고 바로 예약할 수 있어요.</p>
   </section>
 
   <!-- 지도 · 인스타그램 -->
@@ -77,6 +78,7 @@
  </div>
 </dialog>
 
+<script src="/static/review-photos.js"></script>
 <script src="/static/home.js"></script>
 <script src="/static/linebreak.js"></script>
 </body>

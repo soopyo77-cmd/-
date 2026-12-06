@@ -60,9 +60,6 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .hh-branch { margin: 16px 0 0; font-size: 1.55rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.2; }
 .hh-hours { margin: 0; color: var(--muted); font-size: 0.92rem; }
 .home-hero .event { width: 100%; margin-top: 12px; text-align: left; border-radius: 14px; padding: 12px 14px; }
-.site #todayTimes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 360px) { .site #todayTimes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.site #todayTimes .chip { padding: 0 4px; font-size: 0.86rem; }
 .site dl.info { font-size: 0.95rem; gap: 8px 16px; }
 
 /* 줄 링크 (지도·인스타·리뷰·내 예약) */
@@ -106,3 +103,20 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .tb-out { grid-column: 3; justify-self: end; }
 .owner-page .login-logo { padding-top: 40px; }
 .site .policy th { white-space: nowrap; width: 1%; }
+
+/* ----- 디자인 사진 슬라이드 (동탄호수점 첫 화면) ----- */
+.design-box { gap: 12px; }
+.carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  margin: 0 -20px; padding: 2px 20px; scroll-padding: 0 20px; overscroll-behavior-x: contain; }
+.carousel::-webkit-scrollbar { display: none; }
+.car-slide { all: unset; position: relative; flex: 0 0 78%; aspect-ratio: 4 / 5; scroll-snap-align: center; border-radius: 18px; overflow: hidden;
+  background: var(--accent-soft); cursor: zoom-in; box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.5); }
+.car-slide:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.car-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.car-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 14px 12px; color: #fff; font-weight: 700; font-size: 0.95rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent); display: flex; flex-direction: column; gap: 2px; }
+.car-cap small { font-weight: 600; font-size: 0.72rem; opacity: 0.9; }
+.car-dots { display: flex; justify-content: center; gap: 6px; }
+.car-dots i { width: 6px; height: 6px; border-radius: 999px; background: var(--line); transition: width 0.25s, background 0.25s; }
+.car-dots i.on { width: 18px; background: var(--accent); }
+@media (min-width: 560px) { .car-slide { flex-basis: 46%; } }

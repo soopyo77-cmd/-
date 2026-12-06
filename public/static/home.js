@@ -25,26 +25,54 @@ fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   if (s.kakao_url && s.kakao_url.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = s.kakao_url; $("kakaoBtn").hidden = false; }
 }).catch(() => {});
 
-// 오늘 예약 가능한 시간 (누르면 오늘 날짜가 골라진 예약 화면으로)
-fetch("/api/today", { cache: "no-store" }).then(async r => {
-  const data = await r.json().catch(() => null);
-  const box = $("todayTimes"), hint = $("todayHint");
-  if (!r.ok || !data) { hint.textContent = (data && data.error) || "지금은 예약 가능한 시간을 불러올 수 없어요. 예약하러 가기를 눌러 주세요."; return; }
-  $("todayLabel").textContent = data.label;
-  if (data.closed) { hint.textContent = "오늘은 쉬는 날이에요. 다른 날짜로 예약해 주세요."; return; }
-  // 영업시간 전체를 보여주고, 예약이 찬 시간·지난 시간은 흐리게 표시해요
-  for (const t of data.slots || []) {
-    const el = document.createElement(t.available ? "a" : "span");
-    el.className = "chip" + (t.available ? "" : " off");
-    el.textContent = t.label;
-    if (t.available) el.href = "/book?" + new URLSearchParams({ date: data.date, time: t.start });
-    else el.setAttribute("aria-label", t.label + " 예약 불가");
-    box.append(el);
-  }
-  hint.textContent = data.times.length
-    ? "시술에 따라 가능한 시간이 조금 달라질 수 있어요. 시간을 누르면 예약 화면으로 가요."
-    : "오늘 예약은 마감됐어요. 내일 이후 날짜로 예약해 주세요.";
-}).catch(() => { $("todayHint").textContent = "인터넷 연결을 확인하고 새로고침해 주세요."; });
+// 디자인 사진 슬라이드: 3.5초마다 옆으로 넘어가요. 손으로 넘겨도 되고, 누르면 크게 보기 + [이 디자인으로 예약하기]
+fetch("/api/designs", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => {
+  const slides = (data && data.slides) || [];
+  if (!slides.length) return;  // 사진이 없으면 칸을 숨겨둬요
+  const track = $("designTrack"), dots = $("designDots");
+  slides.forEach((s, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "car-slide";
+    b.setAttribute("aria-label", `${s.menu_name || "디자인"} 사진 크게 보기 (${i + 1}/${slides.length})`);
+    const im = document.createElement("img"); im.src = s.url; im.alt = s.menu_name ? `${s.menu_name} 디자인` : "디자인 사진";
+    im.loading = i < 2 ? "eager" : "lazy"; im.decoding = "async";
+    b.append(im);
+    if (s.menu_name || s.kind === "review") {
+      const cap = document.createElement("span"); cap.className = "car-cap";
+      if (s.kind === "review") { const t = document.createElement("small"); t.textContent = "손님 후기"; cap.append(t); }
+      cap.append(s.menu_name || "");
+      b.append(cap);
+    }
+    b.addEventListener("click", () => ReviewPhotos.open(s.url, im.alt, s));
+    track.append(b);
+    dots.append(document.createElement("i"));
+  });
+  $("designBox").hidden = false;
+
+  let index = 0, timer = null, resumeAt = 0;
+  const items = [...track.children], dotEls = [...dots.children];
+  const showDot = () => dotEls.forEach((d, k) => d.classList.toggle("on", k === index));
+  function goTo(i) { index = (i + items.length) % items.length; track.scrollTo({ left: items[index].offsetLeft - track.offsetLeft - (track.clientWidth - items[index].offsetWidth) / 2, behavior: "smooth" }); showDot(); }
+  // 손으로 넘기면 지금 몇 번째인지 다시 계산
+  let t2;
+  track.addEventListener("scroll", () => {
+    clearTimeout(t2);
+    t2 = setTimeout(() => {
+      const mid = track.scrollLeft + track.clientWidth / 2;
+      let best = 0, dist = Infinity;
+      items.forEach((el, k) => { const c = el.offsetLeft - track.offsetLeft + el.offsetWidth / 2, d = Math.abs(c - mid); if (d < dist) { dist = d; best = k; } });
+      index = best; showDot();
+    }, 80);
+  }, { passive: true });
+  showDot();
+  // 움직임 줄이기를 켠 휴대폰에선 자동으로 넘기지 않아요
+  if (items.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const pause = () => { resumeAt = Date.now() + 6000; };  // 손님이 만지면 6초 쉬었다가 다시
+  ["pointerdown", "touchstart", "wheel", "focusin"].forEach(ev => track.addEventListener(ev, pause, { passive: true }));
+  timer = setInterval(() => {
+    if (document.hidden || Date.now() < resumeAt || document.querySelector("dialog[open]")) return;
+    goTo(index + 1);
+  }, 3500);
+}).catch(() => {});
 
 // 왼쪽 위 메뉴 열기·닫기 (바깥 어두운 곳을 눌러도 닫혀요)
 const drawer = $("menuDrawer");
