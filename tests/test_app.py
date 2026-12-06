@@ -584,12 +584,40 @@ def test_ai_parse_needs_login(client):
     assert client.post("/api/owner/parse", json={"text": "내일 2시"}).status_code == 401
 
 
-def test_ai_parse_off_without_key(client):
+def test_parse_without_ai_key_uses_basic_fill(client):
+    am = client.app_module
     login(client)
     assert client.get("/api/owner/me").get_json()["ai"] is False
-    r = client.post("/api/owner/parse", json={"text": "내일 2시"})
-    assert r.status_code == 503
-    assert "ANTHROPIC_API_KEY" in r.get_json()["error"]
+    tomorrow = (am.now_kst().date() + timedelta(days=1)).isoformat()
+    r = client.post("/api/owner/parse", json={"text": "내일 오후 2시 김민지 손님 젤네일 그라데이션 원장님으로 번호 010 1234 5678"})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["by"] == "basic" and data["missing"] == []
+    assert data["fields"] == {"name": "김민지", "phone": "010-1234-5678", "menu": "gel_grad", "designer": "any",
+                              "date": tomorrow, "start": 14 * 60}
+    assert client.post("/api/owner/parse", json={"text": "  "}).status_code == 400
+
+
+def test_basic_fill_rules():
+    from datetime import date
+    import call_parse as cp
+    today = date(2026, 12, 7)  # 월요일
+    days = [{"date": (today + timedelta(days=i)).isoformat(), "closed": False} for i in range(30)]
+    P = lambda t: cp.parse(t, today.isoformat(), days)["fields"]
+    f = P("12월 10일 세 시 반 이서연 고객님 속눈썹 펌 공일공 구팔칠육 오사삼이 실장님")
+    assert f["date"] == "2026-12-10" and f["start"] == 15 * 60 + 30 and f["name"] == "이서연"
+    assert f["menu"] == "lash_pp_vital" and f["phone"] == "010-9876-5432"
+    assert P("다음 주 토요일 11시 패디 해 주세요")["date"] == "2026-12-19"
+    assert P("토요일 오전 11시")["date"] == "2026-12-12" and P("토요일 오전 11시")["start"] == 11 * 60
+    assert P("모레 7시 이달의 아트 5.9")["menu"] == "art59" and P("모레 7시")["start"] == 19 * 60
+    assert P("내일모레 2시")["date"] == "2026-12-09"
+    f = P("2시로 했다가 4시로 바꿨어요 15일")
+    assert f["start"] == 16 * 60 and f["date"] == "2026-12-15"
+    assert "start" not in P("오후 9시")  # 영업시간 밖
+    assert "start" not in P("2시 15분")  # 30분 단위만
+    assert "name" not in P("원장님 예약이요")
+    assert P("한 시 반 예약")["start"] == 13 * 60 + 30
+    assert P("네 시술은 젤네일이요 다섯 시")["start"] == 17 * 60
 
 
 def test_ai_parse_fills_fields_and_hides_phone(client, monkeypatch):

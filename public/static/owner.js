@@ -74,16 +74,17 @@ function setMic(state) {  // "off" | "starting" | "on"
   btn.textContent = state === "on" ? "🎙 듣고 있어요… 말씀하세요" : state === "starting" ? "🎙 마이크 켜는 중…" : "🎤 음성으로 채우기";
   btn.setAttribute("aria-pressed", String(state !== "off"));
   tip.hidden = state === "off";
-  if (state === "off") $("interim").textContent = "";
 }
 
-function addText(t) {
-  t = t.trim();
-  if (!t) return;
+// 들리는 말을 바로 통화 내용 칸에 적어요 ("문장 끝" 신호를 기다리지 않아요 — 아이폰 사파리는 그 신호를 안 줄 때가 많아요)
+let baseText = "";        // 이번 문장을 듣기 전까지 칸에 있던 글
+function showSpoken(spoken) {
   const ta = $("callText");
-  ta.value = (ta.value.trim() ? ta.value.trimEnd() + " " : "") + t;
-  ta.dispatchEvent(new Event("input"));
+  spoken = spoken.replace(/\s+/g, " ").trim();
+  ta.value = spoken ? (baseText ? baseText + " " : "") + spoken : baseText;
+  ta.scrollTop = ta.scrollHeight;
 }
+function keepSpoken() { baseText = $("callText").value.trim(); }  // 들은 말을 확정해요
 
 function stopListening(msg, kind = "err") {
   wantListen = false;
@@ -92,9 +93,16 @@ function stopListening(msg, kind = "err") {
   if (msg) showStatus($("voiceStatus"), kind, msg);
 }
 
+let startWatch = null;
 function startOnce() {
   try { rec.start(); }
   catch (e) { /* 아직 앞 듣기가 끝나지 않았으면 onend에서 다시 켜요 */ }
+  // 5초 안에 마이크가 안 켜지면 알려줘요 (그냥 "켜는 중"에 멈춰 있지 않게)
+  clearTimeout(startWatch);
+  startWatch = setTimeout(() => {
+    if (wantListen && $("micBtn").textContent.includes("켜는 중"))
+      stopListening("마이크가 켜지지 않았어요. 마이크 허용을 확인하고 다시 눌러 주세요. 안 되면 통화 내용 칸을 누르고 키보드의 🎤(받아쓰기)로 말해도 돼요.");
+  }, 5000);
 }
 
 if (!Recognition) {
@@ -106,15 +114,13 @@ if (!Recognition) {
   rec.interimResults = true;  // 말하는 동안 미리보기
   rec.continuous = false;     // 한 문장씩 받고, 끝나면 자동으로 다시 켜요
   rec.maxAlternatives = 1;
-  rec.onstart = () => { if (wantListen) setMic("on"); };
+  rec.onstart = () => { clearTimeout(startWatch); keepSpoken(); if (wantListen) setMic("on"); };
   rec.onresult = e => {
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i];
-      if (r.isFinal) { addText(r[0].transcript); restarts = 0; }
-      else interim += r[0].transcript;
-    }
-    $("interim").textContent = interim ? "“" + interim + "”" : "";
+    // 이번 듣기에서 들은 말 전체 (끝난 문장 + 아직 말하는 중인 부분)
+    let spoken = "";
+    for (let i = 0; i < e.results.length; i++) spoken += e.results[i][0].transcript + " ";
+    showSpoken(spoken);
+    restarts = 0;
   };
   rec.onerror = e => {
     if (e.error === "no-speech" || e.error === "aborted") return;  // 조용했을 뿐이에요 → 계속 들어요
@@ -128,6 +134,7 @@ if (!Recognition) {
     stopListening(msg);
   };
   rec.onend = () => {
+    keepSpoken();
     if (!wantListen) { setMic("off"); return; }
     if (Date.now() - started > MAX_LISTEN_MS) { stopListening("3분이 지나서 듣기를 멈췄어요. 더 말하려면 다시 눌러 주세요.", "info"); return; }
     if (++restarts > 30) { stopListening("목소리가 계속 들리지 않아서 멈췄어요. 다시 눌러 주세요.", "info"); return; }
@@ -138,10 +145,16 @@ if (!Recognition) {
       wantListen = false;
       try { rec.stop(); } catch (e) { /* 이미 꺼져 있어요 */ }  // 마지막 말은 받아 두고 끝내요
       setMic("off");
-      if ($("callText").value.trim()) showStatus($("voiceStatus"), "ok", "받아 적었어요. 내용을 확인한 뒤 [AI 자동 채우기]나 [전화 예약 입력하기]를 눌러 주세요.");
+      // 마지막 말이 칸에 들어올 시간을 조금 준 뒤, 들은 내용으로 예약 칸을 채워요
+      setTimeout(() => {
+        keepSpoken();
+        if ($("callText").value.trim()) fillFromText(true);
+        else showStatus($("voiceStatus"), "err", "들린 말이 없어요. 마이크 가까이에서 다시 눌러 말해 주세요.");
+      }, 700);
       return;
     }
     $("voiceStatus").hidden = true;
+    keepSpoken();
     wantListen = true; started = Date.now(); restarts = 0;
     setMic("starting");
     startOnce();
@@ -166,13 +179,16 @@ let aiStartTaken = null;  // AI가 고른 시간이 이미 찼으면 여기에 �
 
 let aiFields = null;      // 확인창에 띄운 예약 내용
 
+// AI 키가 없어도 기본 채우기(날짜·시간·이름·번호·시술 찾기)로 예약 칸을 채워요
+let aiOn = false;
+const AUTO_LABEL = "✨ 예약 칸 채우기";
 async function refreshAi() {
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({}));
+  aiOn = !!me.ai;
   const btn = $("autoBtn");
-  btn.disabled = !me.ai;
-  btn.textContent = "✨ AI 자동 채우기";
-  btn.title = me.ai ? "통화 내용을 읽고 예약 칸을 채워요" : "버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요";
-  if (!me.ai) showStatus($("voiceStatus"), "info", "AI 자동 채우기는 아직 꺼져 있어요. (버셀 환경 변수에 ANTHROPIC_API_KEY를 넣으면 켜져요)");
+  btn.disabled = false;
+  btn.textContent = AUTO_LABEL;
+  btn.title = aiOn ? "AI가 통화 내용을 읽고 예약 칸을 채워요" : "통화 내용에서 날짜·시간·이름·번호·시술을 찾아 예약 칸을 채워요";
 }
 
 function hhmmLabel(min) {
@@ -180,15 +196,16 @@ function hhmmLabel(min) {
   return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`;
 }
 
-$("autoBtn").addEventListener("click", async () => {
+$("autoBtn").addEventListener("click", () => fillFromText(false));
+async function fillFromText(fromMic) {
   const text = $("callText").value.trim();
   const status = $("voiceStatus");
   if (!text) { showStatus(status, "err", "통화 내용을 먼저 붙여넣거나 🎤로 말해 주세요."); $("callText").focus(); return; }
-  if (listening && rec) rec.stop();
+  if (wantListen && rec) { wantListen = false; try { rec.stop(); } catch (e) { /* 이미 꺼져 있어요 */ } setMic("off"); }
   const btn = $("autoBtn");
   btn.disabled = true;
-  btn.textContent = "AI가 읽는 중…";
-  showStatus(status, "info", "AI가 통화 내용을 읽고 있어요. 몇 초 걸려요.");
+  btn.textContent = aiOn ? "AI가 읽는 중…" : "읽는 중…";
+  showStatus(status, "info", aiOn ? "AI가 통화 내용을 읽고 있어요. 몇 초 걸려요." : "통화 내용에서 예약 칸을 찾고 있어요.");
   try {
     const r = await api("/api/owner/parse", { method: "POST", body: JSON.stringify({ text }) });
     const f = r.fields || {};
@@ -206,16 +223,17 @@ $("autoBtn").addEventListener("click", async () => {
     if (missing.length) notes.push(`통화에서 못 찾은 칸: ${missing.join(", ")} — 직접 골라 주세요.`);
     if (aiStartTaken !== null) notes.push(`${hhmmLabel(aiStartTaken)}은 이미 예약이 있거나 시술이 영업시간 안에 안 끝나서 비워뒀어요.`);
     notes.push("나머지 칸은 채워뒀어요. 확인 후 동의 체크하고 [예약하기]를 눌러 주세요.");
+    if (fromMic) notes.unshift("받아 적은 내용으로 예약 칸을 채웠어요.");
     showStatus(status, "info", "✨ " + notes.join(" "));
     $("formBox").hidden = false;
     $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
     showStatus(status, "err", err.message);
   } finally {
-    btn.textContent = "✨ AI 자동 채우기";
+    btn.textContent = AUTO_LABEL;
     btn.disabled = false;
   }
-});
+}
 $("closeForm").addEventListener("click", closeForm);
 
 // ----- AI 확인창 -----

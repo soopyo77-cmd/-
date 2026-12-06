@@ -21,6 +21,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 import ai_fill
 import ai_review
+import call_parse
 import database
 import photos
 import sms
@@ -1027,10 +1028,16 @@ AI_MAX_PER_DAY = 300
 @app.post("/api/owner/parse")
 @owner_required
 def api_owner_parse():
-    """통화 내용(글자)을 AI가 읽고 예약 칸에 넣을 값을 돌려줘요. 저장은 하지 않아요."""
-    if not ai_fill.enabled():
-        return jsonify(error="AI 자동 채우기가 아직 꺼져 있어요. 버셀 환경 변수에 ANTHROPIC_API_KEY를 넣어 주세요."), 503
+    """통화 내용(글자)을 읽고 예약 칸에 넣을 값을 돌려줘요. 저장은 하지 않아요.
+    AI 키가 있으면 AI가, 없으면 기본 채우기(call_parse)가 읽어요."""
     text = str((request.get_json(silent=True) or {}).get("text") or "")
+    today = now_kst().date().isoformat()
+    if not ai_fill.enabled():
+        if not text.strip():
+            return jsonify(error="통화 내용을 먼저 붙여넣거나 말해 주세요."), 400
+        if len(text) > ai_fill.MAX_TEXT:
+            return jsonify(error=f"통화 내용이 너무 길어요. {ai_fill.MAX_TEXT}자 안으로 줄여 주세요."), 400
+        return jsonify({**call_parse.parse(text, today, open_days()), "by": "basic"})
     conn = database.connect()
     try:
         if (count_events(conn, "ai_parse", None, 3600) >= AI_MAX_PER_HOUR
@@ -1040,7 +1047,6 @@ def api_owner_parse():
             add_event(conn, "ai_parse", "owner")
     finally:
         conn.close()
-    today = now_kst().date().isoformat()
     try:
         result = ai_fill.parse_call(text, sms.date_label(today) + f" ({today})", open_days())
     except ai_fill.AiError as e:
