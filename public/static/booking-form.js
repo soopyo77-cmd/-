@@ -281,11 +281,14 @@ const BookingForm = (() => {
       const t = Number(params.get("time"));
       if (params.get("time") && Number.isInteger(t) && t >= 0 && t < 24 * 60 && t % 30 === 0) wantStart = t;
     }
+    // 리뷰 사진의 [이 디자인으로 예약하기]로 왔으면 그 시술을 미리 골라둬요 (/book?menu=gel_grad)
+    const wantMenu = params.get("menu");
+    if (wantMenu && config.menu.some(m => m.id === wantMenu)) pick.menu = wantMenu;
     $("custPhone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); renderSummary(); });
     $("custName").addEventListener("input", renderSummary);
     $("agree").addEventListener("change", renderSummary);
     $("bookBtn").addEventListener("click", submit);
-    render();
+    if (pick.menu) loadTimes(); else render();
   }
 
   return { start, reset, fill, getConfig: () => config };

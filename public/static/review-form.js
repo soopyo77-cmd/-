@@ -117,5 +117,33 @@ window.ReviewForm = (() => {
     location.href = "/reviews?new=" + encodeURIComponent(review && review.id ? review.id : "");
   }
 
-  return { build, stars, goToList };
+  // 우리 사이트에 쓴 리뷰 → 네이버에도 남기기: 글을 복사하고 네이버 플레이스 리뷰 화면을 열어요
+  // (네이버는 다른 사이트에서 리뷰를 대신 올릴 수 없어서, 손님이 영수증 인증 후 붙여넣기만 하면 되게 도와줘요)
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.append(t); t.select();
+      try { document.execCommand("copy") ? resolve() : reject(new Error("copy")); } catch (e) { reject(e); } finally { t.remove(); }
+    });
+  }
+  function naverBox(text, url) {
+    if (!url || !url.startsWith("https://")) return null;
+    const box = document.createElement("div"); box.className = "naver-box";
+    const t = document.createElement("p"); t.className = "naver-title"; t.textContent = "네이버에도 남겨 주시면 큰 힘이 돼요 🙏";
+    const d = document.createElement("p"); d.className = "hint";
+    d.textContent = "버튼을 누르면 방금 쓴 글이 복사돼요. 네이버에서 영수증 인증 후 붙여넣기만 하면 끝이에요.";
+    const a = document.createElement("a"); a.className = "btn naver-btn"; a.href = url; a.target = "_blank"; a.rel = "noopener";
+    const ic = document.createElement("img"); ic.src = "/static/naver.svg"; ic.alt = "";
+    a.append(ic, "글 복사하고 네이버에도 남기기");
+    const st = document.createElement("p"); st.className = "hint naver-done"; st.hidden = true;
+    a.addEventListener("click", () => {  // 링크는 그대로 열리고, 그 사이 글을 복사해요
+      copyText(text).then(() => { st.textContent = "글을 복사했어요. 네이버 리뷰 쓰기 칸에 붙여넣어 주세요."; st.hidden = false; })
+        .catch(() => { st.textContent = "복사가 안 됐어요. 위 후기 글을 길게 눌러 복사해 주세요."; st.hidden = false; });
+    });
+    box.append(t, d, a, st);
+    return box;
+  }
+
+  return { build, stars, goToList, naverBox };
 })();

@@ -16,7 +16,7 @@ function reviewCard(r) {
   const text = document.createElement("p"); text.className = "rv-text"; text.textContent = r.text;
   if (r.id === newId) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방금 남긴 리뷰"; top.append(t); }
   el.append(top, meta, text);
-  if (r.photos && r.photos.length) el.append(ReviewPhotos.strip(r.photos));
+  if (r.photos && r.photos.length) el.append(ReviewPhotos.strip(r.photos, { info: r }));
   return el;
 }
 
@@ -29,6 +29,8 @@ async function load() {
     if (!r.ok || !data) throw new Error((data && data.error) || "리뷰를 불러오지 못했어요.");
     if (offset === 0 && newId) {
       $("thanks").hidden = false;
+      const mine = data.reviews.find(rv => rv.id === newId);
+      if (mine) shopReady.then(shop => { const box = ReviewForm.naverBox(mine.text, shop && shop.naver_review_url); if (box) $("thanks").after(box); });
       history.replaceState(null, "", "/reviews");  // 새로고침해도 다시 안 뜨게
     }
     if (offset === 0) {
@@ -45,10 +47,30 @@ async function load() {
     hint.hidden = false; hint.textContent = e instanceof TypeError ? "인터넷 연결을 확인하고 새로고침해 주세요." : e.message;
   } finally { btn.disabled = false; }
 }
+const shopReady = fetch("/api/config").then(r => r.ok ? r.json() : null).then(d => {
+  const ku = d && d.shop && d.shop.kakao_url;
+  if (ku && ku.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = ku; $("kakaoBtn").hidden = false; }
+  return d && d.shop;
+}).catch(() => null);
+
 $("moreBtn").addEventListener("click", load);
 load();
 
-fetch("/api/config").then(r => r.ok ? r.json() : null).then(d => {
-  const ku = d && d.shop && d.shop.kakao_url;
-  if (ku && ku.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = ku; $("kakaoBtn").hidden = false; }
-}).catch(() => {});
+// 후기 사진 갤러리: 누르면 크게 보고, 사진 아래 [이 디자인으로 예약하기]
+let gOffset = 0;
+async function loadGallery() {
+  const btn = $("galleryMore");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/reviews/gallery?offset=" + gOffset, { cache: "no-store" });
+    const data = await r.json().catch(() => null);
+    if (!r.ok || !data) return;
+    for (const p of data.photos) $("galleryGrid").append(ReviewPhotos.tile(p));
+    gOffset += data.photos.length;
+    $("galleryBox").hidden = gOffset === 0;
+    btn.hidden = !data.more;
+  } catch (e) { /* 갤러리는 못 불러와도 리뷰 목록은 그대로 보여요 */ }
+  finally { btn.disabled = false; }
+}
+$("galleryMore").addEventListener("click", loadGallery);
+loadGallery();

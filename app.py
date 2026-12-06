@@ -351,6 +351,7 @@ def shop_public_info():
     map_url = SHOP.get("map_url") or ("https://map.naver.com/p/search/" + quote(SHOP["name"]))
     return {
         "name": SHOP["name"], "address": SHOP["address"], "phone": SHOP["phone"],
+        "naver_review_url": SHOP.get("naver_review_url", ""),
         "event": SHOP.get("event", ""),
         "hours": f"{sms.time_label(SHOP['open'])} – {sms.time_label(SHOP['close'])}",
         "closed_weekday": SHOP["closed_weekday"],
@@ -571,9 +572,15 @@ def booking_from_ticket(conn, ticket):
     return b if b and hmac.compare_digest(review_ticket(b), m.group(0)) else None
 
 
+def bookable_menu(menu_id):
+    """지금도 예약할 수 있는 시술이면 그 id (메뉴에서 빠졌으면 None) — [이 디자인으로 예약하기]용."""
+    return menu_id if menu_of(menu_id) else None
+
+
 def public_review(r):
     y, m = r["visit_month"].split("-")
     return {"id": r["id"], "rating": int(r["rating"]), "text": r["text"], "menu_name": r["menu_name"],
+            "menu": bookable_menu(r["menu"]),
             "name": r["name"], "visit_label": f"{y}년 {int(m)}월 방문", "hidden": bool(r["hidden"])}
 
 
@@ -744,6 +751,29 @@ def api_review_delete():
         return jsonify(error=str(e)), e.status
     finally:
         conn.close()
+
+
+REVIEW_GALLERY_PAGE = 24
+
+
+@app.get("/api/reviews/gallery")
+def api_review_gallery():
+    """후기 사진 갤러리: 보이는 리뷰의 사진을 최신순으로 24장씩. 사진마다 받은 시술(예약하기용)이 붙어 있어요."""
+    try:
+        offset = max(0, min(int(request.args.get("offset", 0)), 100000))
+    except ValueError:
+        offset = 0
+    conn = database.connect()
+    try:
+        rows = conn.fetchall(
+            "SELECT p.id, p.review_id, r.menu, r.menu_name, r.rating FROM review_photos p JOIN reviews r ON r.id = p.review_id "
+            "WHERE r.hidden = 0 ORDER BY p.review_id DESC, p.pos, p.id LIMIT ? OFFSET ?", (REVIEW_GALLERY_PAGE + 1, offset))
+    finally:
+        conn.close()
+    photos_out = [{"id": p["id"], "url": f"/api/reviews/photos/{p['id']}.jpg", "review_id": p["review_id"],
+                   "menu": bookable_menu(p["menu"]), "menu_name": p["menu_name"], "rating": int(p["rating"])}
+                  for p in rows[:REVIEW_GALLERY_PAGE]]
+    return jsonify(photos=photos_out, more=len(rows) > REVIEW_GALLERY_PAGE)
 
 
 @app.get("/api/reviews/photos/<int:photo_id>.jpg")

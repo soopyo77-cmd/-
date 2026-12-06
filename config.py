@@ -17,6 +17,8 @@ SHOP = {
     "instagram": "tanry_dongtan_lake",  # 가게 인스타그램 아이디 ('디자인 보러가기', 메뉴별 '사진 보기'가 여기로 가요)
     # 네이버 지도 가게 페이지 ('지도 보기' 버튼)
     # 휴대폰: 네이버 플레이스 모바일 페이지 (map.naver.com 주소는 휴대폰에서 가게 대신 내 위치로 열릴 때가 있어요)
+    # 네이버 플레이스 방문자 리뷰 (동탄호수점 첫 화면 [네이버 리뷰 보기], 리뷰 다 쓴 뒤 [네이버에도 남기기])
+    "naver_review_url": "https://m.place.naver.com/nailshop/1217475958/review/visitor?reviewItem=0&entry=pll&bk_query=%ED%8B%B0%EC%95%A4%EB%A6%AC",
     "map_url_mobile": "https://m.place.naver.com/place/1217475958/home",
     # 컴퓨터: 네이버 지도
     "map_url": "https://map.naver.com/p/entry/place/1217475958?c=15.00,0,0,0,dh&placePath=%2Fhome%3Ffrom%3Dmap%26fromPanelNum%3D1%26additionalHeight%3D76%26timestamp%3D202612052131%26locale%3Dko%26svcName%3Dmap_pcv5",

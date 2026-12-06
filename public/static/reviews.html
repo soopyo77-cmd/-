@@ -41,6 +41,14 @@
     <p class="hint">예약번호 8자리나 가게 리뷰 QR로 쓸 수 있어요. 방문 후 7일 이내에 작성할 수 있어요.</p>
   </section>
 
+  <!-- 후기 사진 갤러리 -->
+  <section class="step" id="galleryBox" hidden>
+    <h2>후기 사진</h2>
+    <p class="hint">사진을 누르면 크게 볼 수 있어요. 마음에 드는 디자인은 바로 예약하세요.</p>
+    <div class="gallery" id="galleryGrid"></div>
+    <button class="btn ghost" id="galleryMore" type="button" hidden>사진 더 보기</button>
+  </section>
+
   <!-- 리뷰 목록 -->
   <section class="step">
     <h2>모든 손님 리뷰</h2>
@@ -68,6 +76,7 @@
 <canvas id="scanCanvas" hidden></canvas>
 
 <script src="/static/review-photos.js"></script>
+<script src="/static/review-form.js"></script>
 <script src="/static/reviews.js"></script>
 <script src="/static/qr-scan.js"></script>
 <script src="/static/linebreak.js"></script>

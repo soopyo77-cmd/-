@@ -381,9 +381,30 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
   background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 0.95rem/1 var(--body); cursor: pointer; }
 .rv-photo-x.armed { background: #c0392b; font-size: 0.75rem; }
 .rv-photo-msg { margin: 0; }
-.rv-lightbox { padding: 0; border: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
+.rv-lightbox { padding: 0; border: 0; background: rgba(12, 10, 14, 0.94); max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
 .rv-lightbox::backdrop { background: rgba(0, 0, 0, 0.88); }
 .rv-lightbox[open] { display: grid; place-items: center; }
-.rv-lightbox img { max-width: 100vw; max-height: 100vh; object-fit: contain; }
+.rv-lb-fig { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; justify-content: center;
+  padding: calc(64px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.rv-lb-fig img { max-width: 100%; max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 6px; }
+.rv-lb-cap { margin: 0; color: #fff; font-size: 0.95rem; font-weight: 600; text-align: center; }
+.rv-lb-cap[hidden], .rv-lb-book[hidden] { display: none; }
+.rv-lb-book { width: min(100%, 420px); min-height: 52px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.05rem; }
+
+/* 후기 사진 갤러리 */
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.gl-tile { all: unset; aspect-ratio: 1; cursor: zoom-in; overflow: hidden; border-radius: 6px; background: var(--accent-soft); }
+.gl-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gl-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+.gl-tile:active img { transform: scale(0.97); }
+
+/* 네이버에도 남기기 */
+.naver-box { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid color-mix(in srgb, #03c75a 35%, var(--line)); border-radius: 14px;
+  background: color-mix(in srgb, #03c75a 6%, var(--paper)); }
+.naver-title { margin: 0; font-weight: 700; }
+.naver-box .hint { margin: 0; }
+.naver-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #03c75a; border-color: #03c75a; color: #fff; }
+.naver-btn img { background: #fff; border-radius: 7px; }
+.naver-btn img { width: 22px; height: 22px; }
 .rv-lightbox-x { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 999px;
   background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 1.6rem; cursor: pointer; }

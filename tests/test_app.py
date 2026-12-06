@@ -1029,3 +1029,41 @@ def test_hidden_review_photos_and_deletes(client):
     conn = am.database.connect()
     assert conn.fetchone("SELECT COUNT(*) AS n FROM review_photos")["n"] == 0  # 리뷰를 지우면 사진도 지워져요
     conn.close()
+
+
+def test_review_gallery_and_book_this_design(client):
+    am = client.app_module
+    client.get("/api/config")
+    assert client.get("/api/reviews/gallery").get_json() == {"photos": [], "more": False}
+    t1 = past_booking(am, token="tok_gallery_00001", code="GALLERY1")
+    post_review_with_photos(client, t1, [jpeg_with_gps((300, 200))] * 2)
+    t2 = past_booking(am, token="tok_gallery_00002", code="GALLERY2", start=700, end=740)
+    conn = am.database.connect()
+    conn.execute("UPDATE bookings SET menu = 'gel_grad' WHERE token = ?", (t2,))
+    conn.execute("DELETE FROM rate_events")
+    conn.close()
+    post_review_with_photos(client, t2, [jpeg_with_gps((300, 200))])
+
+    g = client.get("/api/reviews/gallery").get_json()
+    assert len(g["photos"]) == 3 and g["more"] is False
+    first = g["photos"][0]  # 최신 리뷰 사진이 먼저
+    assert first["menu"] == "gel_grad" and first["menu_name"] == "젤네일 그라데이션" and first["rating"] == 5
+    assert client.get(first["url"]).status_code == 200
+    assert client.get("/api/reviews").get_json()["reviews"][0]["menu"] == "gel_grad"
+
+    # 메뉴에서 빠진 시술이면 예약하기 버튼용 id가 없어요
+    conn = am.database.connect()
+    conn.execute("UPDATE reviews SET menu = 'old_menu' WHERE booking_id = (SELECT id FROM bookings WHERE token = ?)", (t2,))
+    conn.close()
+    assert client.get("/api/reviews/gallery").get_json()["photos"][0]["menu"] is None
+
+    # 숨긴 리뷰의 사진은 갤러리에 안 나와요
+    login(client)
+    for r in client.get("/api/owner/reviews").get_json()["reviews"]:
+        client.post(f"/api/owner/reviews/{r['id']}/hidden", json={"hidden": True})
+    assert client.get("/api/reviews/gallery").get_json()["photos"] == []
+
+
+def test_config_has_naver_review_url(client):
+    url = client.get("/api/config").get_json()["shop"]["naver_review_url"]
+    assert url.startswith("https://m.place.naver.com/") and "1217475958" in url

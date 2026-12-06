@@ -20,6 +20,7 @@ fetch("/api/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const mapUrl = isPhone ? s.map_url_mobile : s.map_url;
   if (mapUrl && mapUrl.startsWith("https://")) $("mapBtn").href = mapUrl;
+  if (s.naver_review_url && s.naver_review_url.startsWith("https://")) $("naverReviewBtn").href = s.naver_review_url;
   if (s.instagram_url && s.instagram_url.startsWith("https://")) { $("instaBtn").href = s.instagram_url; $("drawerInsta").href = s.instagram_url; }
   if (s.kakao_url && s.kakao_url.startsWith("https://pf.kakao.com/")) { $("kakaoBtn").href = s.kakao_url; $("kakaoBtn").hidden = false; }
 }).catch(() => {});
