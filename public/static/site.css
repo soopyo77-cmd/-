@@ -106,4 +106,3 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .tb-out { grid-column: 3; justify-self: end; }
 .owner-page .login-logo { padding-top: 40px; }
 .site .policy th { white-space: nowrap; width: 1%; }
-.rl-ico.rl-naver { color: #03c75a; font-size: 1.15rem; }
