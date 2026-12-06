@@ -79,7 +79,7 @@ const BookingForm = (() => {
     if (loading) render();
     // 같은 걸 이미 물어보는 중이면 새로 묻지 않고 그 대답을 같이 기다려요
     if (!inflight[key] || force) {
-      inflight[key] = fetch("/api/availability-all?" + new URLSearchParams({ menu: pick.menu, designer: pick.designer }), { cache: "no-store" })
+      inflight[key] = fetch("/api/availability-all?" + new URLSearchParams({ menu: pick.menu, designer: pick.designer, ...(opts.change ? { change: opts.change } : {}) }), { cache: "no-store" })
         .then(r => r.json())
         .then(data => { cache[key] = { days: data.days || {}, at: Date.now() }; })
         .catch(() => { /* 인터넷이 끊기면 기억해둔 값을 그대로 써요 */ })
@@ -190,14 +190,16 @@ const BookingForm = (() => {
       const dd = document.createElement("dd"); dd.textContent = v;
       dl.append(dt, dd);
     }
-    $("bookBtn").disabled = !(m && chosen && $("custName").value.trim() && phoneOk($("custPhone").value) && $("agree").checked);
+    // 예약 변경일 때는 이름·번호를 다시 받지 않아요 (원래 예약 그대로)
+    $("bookBtn").disabled = opts.change ? !(m && chosen) : !(m && chosen && $("custName").value.trim() && phoneOk($("custPhone").value) && $("agree").checked);
   }
 
   async function submit() {
     const st = $("bookStatus");
     const btn = $("bookBtn");
-    btn.disabled = true; btn.textContent = "예약하는 중…";
-    const body = {
+    const label = opts.change ? "이 시간으로 변경하기" : "예약하기";
+    btn.disabled = true; btn.textContent = opts.change ? "변경하는 중…" : "예약하는 중…";
+    const body = opts.change ? { menu: pick.menu, date: pick.date, start: pick.start } : {
       ...pick,
       name: $("custName").value.trim(),
       phone: $("custPhone").value,
@@ -206,16 +208,16 @@ const BookingForm = (() => {
       website: $("website") ? $("website").value : "",
     };
     try {
-      const r = await fetch(opts.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch(opts.change ? "/api/my/" + encodeURIComponent(opts.change) + "/change" : opts.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) { showStatus(st, "err", data.error || "예약하지 못했어요. 다시 눌러 주세요."); loadTimes(true); return; }
+      if (!r.ok) { showStatus(st, "err", data.error || (opts.change ? "변경하지 못했어요. 다시 눌러 주세요." : "예약하지 못했어요. 다시 눌러 주세요.")); loadTimes(true); return; }
       st.hidden = true;
       for (const k in cache) delete cache[k];  // 예약이 생겼으니 기억해둔 시간은 버려요
       opts.onDone(data, data.booking.phone);
     } catch (e) {
       showStatus(st, "err", "인터넷 연결을 확인하고 다시 눌러 주세요.");
     } finally {
-      btn.textContent = "예약하기";
+      btn.textContent = label;
       renderSummary();
     }
   }
@@ -284,6 +286,11 @@ const BookingForm = (() => {
     // 리뷰 사진의 [이 디자인으로 예약하기]로 왔으면 그 시술을 미리 골라둬요 (/book?menu=gel_grad)
     const wantMenu = params.get("menu");
     if (wantMenu && config.menu.some(m => m.id === wantMenu)) pick.menu = wantMenu;
+    // 예약 변경: 원래 시술을 미리 골라두고, 버튼 글자를 바꿔요
+    if (opts.change) {
+      if (opts.changeFrom && config.menu.some(m => m.id === opts.changeFrom.menu)) pick.menu = opts.changeFrom.menu;
+      $("bookBtn").textContent = "이 시간으로 변경하기";
+    }
     $("custPhone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); renderSummary(); });
     $("custName").addEventListener("input", renderSummary);
     $("agree").addEventListener("change", renderSummary);

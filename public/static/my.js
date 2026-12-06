@@ -84,11 +84,51 @@ function render(bookings) {
     }
     box.append(card);
   }
+  showChangeButtons(bookings);
   $("resultBox").hidden = false;
   $("lookupBox").hidden = true;
   // 리뷰 QR로 들어왔으면 리뷰 칸을 바로 보여줘요
   const target = wantReview && box.querySelector(".rv-form, .rv-mine, .rv-note");
   if (target) { $("resultTitle").textContent = "리뷰 남기기"; target.scrollIntoView({ block: "center" }); }
+}
+
+// 아래 버튼: 바꿀 수 있는 예약이면 [예약 변경하기] [예약 취소하기], 아니면 [가게에 전화하기] [새로 예약하기]
+let cancelArmed = false;
+function showChangeButtons(bookings) {
+  const b = myToken && bookings.find(x => x.status === "booked");
+  const can = !!(b && b.can_change);
+  $("changeBtns").hidden = !can;
+  $("otherBtns").hidden = can;
+  cancelArmed = false;
+  $("cancelBtn").textContent = "예약 취소하기"; $("cancelBtn").disabled = false;
+  if (can) {
+    $("changeBtn").href = "/book?change=" + encodeURIComponent(myToken);
+    $("changeHint").textContent = "예약 3시간 전까지 직접 변경하거나 취소할 수 있어요.";
+  } else if (b && b.change_note) {
+    $("changeHint").textContent = b.change_note;
+  } else {
+    $("changeHint").textContent = bookings.some(x => x.status === "booked") ? "변경이나 취소는 가게로 연락 주세요." : "";
+  }
+  $("changeHint").hidden = !$("changeHint").textContent;
+}
+$("cancelBtn").addEventListener("click", async () => {
+  const btn = $("cancelBtn"), st = $("changeStatus");
+  if (!cancelArmed) { cancelArmed = true; btn.textContent = "정말 취소할까요?"; return; }
+  btn.disabled = true; btn.textContent = "취소하는 중…";
+  try {
+    const r = await fetch("/api/my/" + encodeURIComponent(myToken) + "/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "취소하지 못했어요. 가게로 연락 주세요.");
+    render(data.bookings);
+    showStatus(st, "ok", "예약이 취소됐어요. 취소 안내 문자를 보내드렸어요.");
+  } catch (e) {
+    cancelArmed = false; btn.disabled = false; btn.textContent = "예약 취소하기";
+    showStatus(st, "err", e instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : e.message);
+  }
+});
+if (new URLSearchParams(location.search).get("changed") === "1") {
+  // 예약 변경 화면에서 돌아왔을 때
+  showStatus($("changeStatus"), "ok", "예약이 변경됐어요. 바뀐 내용으로 문자를 보내드렸어요.");
 }
 
 // 가게 전화번호

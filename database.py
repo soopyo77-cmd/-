@@ -228,6 +228,14 @@ def add_reviews_table(db):
         created_at  TEXT    NOT NULL
     )""")
     db.conn.execute("CREATE INDEX IF NOT EXISTS idx_review_photos_review ON review_photos(review_id, pos)")
+    # 손님이 직접 바꾸거나 취소한 기록 (관리자 화면 알림용)
+    db.conn.execute(f"""CREATE TABLE IF NOT EXISTS booking_changes (
+        id          {idcol},
+        booking_id  BIGINT  NOT NULL,
+        kind        TEXT    NOT NULL,
+        detail      TEXT    NOT NULL DEFAULT '',
+        at          TEXT    NOT NULL
+    )""")
     # 디자인 사진 (사장님이 관리자 화면에서 올려요 → 동탄호수점 첫 화면 슬라이드). menu: 이 디자인의 시술 (없으면 '')
     db.conn.execute(f"""CREATE TABLE IF NOT EXISTS design_photos (
         id          {idcol},

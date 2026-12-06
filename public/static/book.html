@@ -22,10 +22,15 @@
 <div class="wrap">
   <div class="page-head">
     <p>동탄호수점 · 매일 10:00–20:00</p>
-    <h1>예약하기</h1>
+    <h1 id="pageTitle">예약하기</h1>
   </div>
 
   <div id="bookView" class="wrap" style="max-width:none">
+    <section class="step change-from" id="changeFrom" hidden>
+      <h2>지금 예약</h2>
+      <dl class="summary" id="changeFromList"></dl>
+      <p class="hint">바꿀 시술·날짜·시간을 아래에서 골라 주세요. 예약번호와 예약자 정보는 그대로예요.</p>
+    </section>
     <section class="step">
       <h2><span class="n">1</span> 시술 고르기 <span class="pick" id="pickMenu"></span></h2>
       <div class="grid" id="menuGrid"></div>
@@ -39,7 +44,7 @@
       <div class="times" id="timeGrid"></div>
       <p class="hint" id="timeHint">시술, 선생님, 날짜를 먼저 골라 주세요.</p>
     </section>
-    <section class="step">
+    <section class="step" id="custStep">
       <h2><span class="n">4</span> 예약자 정보</h2>
       <label class="field"><span>이름</span><input id="custName" maxlength="20" autocomplete="name" placeholder="홍길동"></label>
       <label class="field"><span>휴대폰 번호 (예약 문자를 받을 번호)</span><input id="custPhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678"></label>

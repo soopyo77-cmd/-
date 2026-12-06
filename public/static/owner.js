@@ -482,6 +482,7 @@ function renderSms() {
 
 // ===== 새 예약 알림 (가게 PC에 켜두는 용도) =====
 let lastSeenId = null;
+let lastChangeId = null;  // 손님이 직접 바꾸거나 취소한 기록 중 마지막으로 본 번호
 let watchTimer = null;
 let unseen = 0;
 let audioCtx = null;
@@ -536,15 +537,19 @@ document.addEventListener("pointerdown", () => {
   }
 }, { once: true });
 
+// list: 새 예약, 또는 손님이 바꾸거나 취소한 기록 (kind: "change" | "cancel")
 function showNew(list) {
   const box = $("newList");
   for (const b of list) {
     const item = document.createElement("button");
     item.type = "button";
-    item.className = "new-item";
-    const title = document.createElement("b"); title.textContent = "🆕 새 예약";
+    item.className = "new-item" + (b.kind ? " " + b.kind : "");
+    const head = b.kind === "cancel" ? "❌ 손님이 예약을 취소했어요" : b.kind === "change" ? "🔄 손님이 예약을 변경했어요" : "🆕 새 예약";
+    const title = document.createElement("b"); title.textContent = head;
     const text = document.createElement("span");
-    text.textContent = `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name} (${b.designer_name})`;
+    text.textContent = b.kind === "change" ? `${b.name} · ${b.detail}`
+      : b.kind === "cancel" ? `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name}`
+      : `${b.date_label} ${b.time_label} · ${b.name} · ${b.menu_name} (${b.designer_name})`;
     item.append(title, text);
     item.addEventListener("click", () => {
       ownerDate = b.date; loadLedger();
@@ -553,7 +558,7 @@ function showNew(list) {
     });
     box.prepend(item);
     if (alertsOn && "Notification" in window && Notification.permission === "granted") {
-      try { new Notification("티앤리 새 예약", { body: text.textContent, icon: "/static/icons/icon-192.png", tag: "booking-" + b.id }); } catch (e) {}
+      try { new Notification(b.kind ? "티앤리 " + head.slice(2).trim() : "티앤리 새 예약", { body: text.textContent, icon: "/static/icons/icon-192.png", tag: (b.kind ? "change-" : "booking-") + b.id }); } catch (e) {}
     }
   }
   unseen += list.length;
@@ -561,19 +566,21 @@ function showNew(list) {
   if (alertsOn) ding();
 }
 
-function updateTitle() { document.title = unseen ? `(${unseen}) 새 예약 · ${baseTitle}` : baseTitle; }
+function updateTitle() { document.title = unseen ? `(${unseen}) 새 알림 · ${baseTitle}` : baseTitle; }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; updateTitle(); } });
 
 async function checkNew() {
   try {
-    const url = lastSeenId === null ? "/api/owner/new" : "/api/owner/new?after=" + lastSeenId;
+    const url = lastSeenId === null ? "/api/owner/new" : `/api/owner/new?after=${lastSeenId}&after_change=${lastChangeId || 0}`;
     const data = await api(url);
     if (lastSeenId !== null) {
       const fresh = data.bookings.filter(b => b.source === "online");  // 관리자가 직접 넣은 전화 예약은 알리지 않아요
-      if (fresh.length) showNew(fresh);
-      if (data.bookings.length) loadLedger();
+      const changes = data.changes || [];
+      if (fresh.length || changes.length) showNew([...fresh, ...changes]);
+      if (data.bookings.length || changes.length) loadLedger();
     }
     lastSeenId = Math.max(lastSeenId || 0, data.latest_id, ...data.bookings.map(b => b.id));
+    lastChangeId = Math.max(lastChangeId || 0, data.latest_change_id || 0, ...(data.changes || []).map(c => c.id));
     const t = new Date();
     setLive(true, `새 예약을 30초마다 확인하고 있어요 · 마지막 확인 ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
   } catch (e) {
@@ -587,7 +594,7 @@ function startWatching() {
   checkNew();
   watchTimer = setInterval(checkNew, 30 * 1000);
 }
-function stopWatching() { clearInterval(watchTimer); watchTimer = null; lastSeenId = null; }
+function stopWatching() { clearInterval(watchTimer); watchTimer = null; lastSeenId = null; lastChangeId = null; }
 
 // ===== 손님 리뷰 관리 (숨기기·다시 보이기·삭제) =====
 function reviewStars(n) { return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); }

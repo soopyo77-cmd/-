@@ -26,7 +26,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos, booking_changes RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)
@@ -1142,3 +1142,91 @@ def test_design_photo_limit(client, monkeypatch):
     assert post_design(client, small).status_code == 200
     r = post_design(client, small)
     assert r.status_code == 400 and "2장" in r.get_json()["error"]
+
+
+# ===== 손님이 직접 예약 변경·취소 =====
+def days_ahead(am, n):
+    return [d["date"] for d in am.open_days() if not d["closed"]][n]
+
+
+def make_future(client, **over):
+    am = client.app_module
+    r = client.post("/api/bookings", json=booking(am, date=days_ahead(am, 2), **over))
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["booking"]["my_url"].split("/")[-1]
+
+
+def test_customer_cancels_own_booking(client):
+    am = client.app_module
+    token = make_future(client)
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["can_change"] is True and b["change_note"] == "" and b["menu"] == "gel_one"
+    assert client.post("/api/my/wrong_token_123/cancel").status_code == 404
+    r = client.post(f"/api/my/{token}/cancel")
+    assert r.status_code == 200 and "취소" in r.get_json()["sms"]
+    assert r.get_json()["bookings"][0]["status"] == "canceled"
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["can_change"] is False and "취소된" in b["change_note"]
+    assert client.post(f"/api/my/{token}/cancel").status_code == 400  # 두 번 취소는 안 돼요
+    # 취소한 시간은 다시 비어요
+    times = client.get(f"/api/availability?date={days_ahead(am, 2)}&menu=gel_one&designer=suah").get_json()["times"]
+    assert next(t for t in times if t["start"] == 14 * 60)["available"] is True
+
+
+def test_customer_changes_own_booking(client):
+    am = client.app_module
+    token = make_future(client)
+    code = client.get(f"/api/my/{token}").get_json()["bookings"][0]["code"]
+    new_day = days_ahead(am, 3)
+    # 내 예약 시간은 변경할 때 빈 시간으로 보여요 (다른 사람에겐 찬 시간)
+    day2 = days_ahead(am, 2)
+    mine = client.get(f"/api/availability-all?menu=gel_one&designer=any&change={token}").get_json()["days"][day2]
+    assert next(t for t in mine if t["start"] == 14 * 60)["available"] is True
+    assert client.post(f"/api/my/{token}/change", json={"menu": "gel_one", "date": day2, "start": 14 * 60}).status_code == 400  # 같은 시간
+    r = client.post(f"/api/my/{token}/change", json={"menu": "gel_grad", "date": new_day, "start": 16 * 60})
+    assert r.status_code == 200, r.get_json()
+    assert "변경 전" in r.get_json()["sms"] and "변경 후" in r.get_json()["sms"]
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["date"] == new_day and b["menu_name"] == "젤네일 그라데이션" and b["code"] == code  # 예약번호는 그대로
+    assert b["time_label"].startswith("오후 4:00")
+    # 꽉 찬 시간으로는 못 바꿔요
+    client.post("/api/bookings", json=booking(am, date=new_day, start=11 * 60, designer="suah", phone="010-2222-3333"))
+    client.post("/api/bookings", json=booking(am, date=new_day, start=11 * 60, designer="harin", phone="010-2222-4444"))
+    r = client.post(f"/api/my/{token}/change", json={"menu": "gel_grad", "date": new_day, "start": 11 * 60})
+    assert r.status_code == 400 and "다른 시간" in r.get_json()["error"]
+
+
+def test_self_change_limits(client, monkeypatch):
+    am = client.app_module
+    token = make_future(client)
+    for i, start in enumerate([11 * 60, 12 * 60, 13 * 60]):
+        assert client.post(f"/api/my/{token}/change", json={"menu": "gel_one", "date": days_ahead(am, 2), "start": start}).status_code == 200
+    r = client.post(f"/api/my/{token}/change", json={"menu": "gel_one", "date": days_ahead(am, 2), "start": 15 * 60})
+    assert r.status_code == 400 and "3번까지" in r.get_json()["error"]
+    assert client.get(f"/api/my/{token}").get_json()["bookings"][0]["can_change"] is False
+
+
+def test_no_self_change_close_to_start(client, monkeypatch):
+    am = client.app_module
+    token = make_future(client)
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    start = am.booking_start_dt({"date": days_ahead(am, 2), "start": 14 * 60})
+    monkeypatch.setattr(am, "now_kst", lambda: start - timedelta(hours=2))
+    b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
+    assert b["can_change"] is False and "3시간 전" in b["change_note"]
+    r = client.post(f"/api/my/{token}/cancel")
+    assert r.status_code == 400 and "가게로 연락" in r.get_json()["error"]
+
+
+def test_owner_is_told_about_customer_changes(client):
+    am = client.app_module
+    token = make_future(client)
+    login(client)
+    first = client.get("/api/owner/new").get_json()
+    seen = first["latest_change_id"]
+    client.post(f"/api/my/{token}/change", json={"menu": "gel_one", "date": days_ahead(am, 3), "start": 15 * 60})
+    client.post(f"/api/my/{token}/cancel")
+    data = client.get(f"/api/owner/new?after={first['latest_id']}&after_change={seen}").get_json()
+    kinds = [c["kind"] for c in data["changes"]]
+    assert kinds == ["change", "cancel"] and data["changes"][0]["name"] == "테스트" and "→" in data["changes"][0]["detail"]
+    assert data["latest_change_id"] == data["changes"][-1]["id"]

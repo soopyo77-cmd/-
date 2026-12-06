@@ -30,8 +30,13 @@
   <section class="step" id="resultBox" hidden>
     <h2 id="resultTitle">예약 내용</h2>
     <div id="result" class="col"></div>
-    <p class="hint">변경이나 취소는 가게로 연락 주세요.</p>
-    <div class="row-btns">
+    <p class="hint" id="changeHint">예약 3시간 전까지 직접 변경하거나 취소할 수 있어요.</p>
+    <div class="row-btns" id="changeBtns" hidden>
+      <a class="btn ghost" id="changeBtn" href="/book">예약 변경하기</a>
+      <button type="button" class="btn ghost danger" id="cancelBtn">예약 취소하기</button>
+    </div>
+    <div class="status" id="changeStatus" hidden></div>
+    <div class="row-btns" id="otherBtns">
       <a class="btn ghost" id="callBtn" href="tel:050714801136">📞 가게에 전화하기</a>
       <a class="btn ghost" href="/book">새로 예약하기</a>
     </div>

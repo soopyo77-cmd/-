@@ -236,13 +236,11 @@ def available_starts(conn, date, menu_id, designer, busy=None):
 
 
 # ===== 예약 만들기 (손님 / 전화 공통) =====
-def validate(data):
+def validate_slot(data):
+    """시술·날짜·시간만 검사해요 (새 예약과 손님의 예약 변경에서 같이 써요)."""
     menu = menu_of(data.get("menu"))
     if not menu:
         raise BookingError("시술을 골라 주세요.")
-    designer = data.get("designer") or "any"
-    if designer != "any" and not designer_of(designer):
-        raise BookingError("선생님을 다시 골라 주세요.")
     date = str(data.get("date") or "")
     day = next((d for d in open_days() if d["date"] == date), None) if DATE_RE.match(date) else None
     if not day:
@@ -255,6 +253,17 @@ def validate(data):
         raise BookingError("시간을 골라 주세요.")
     if start < SHOP["open"] or start % SHOP["step"] or start + menu["min"] > SHOP["close"]:
         raise BookingError("영업시간 안에 끝나지 않는 시간이에요.")
+    now = now_kst()
+    if date == now.date().isoformat() and start <= now.hour * 60 + now.minute:
+        raise BookingError("이미 지난 시간이에요. 다른 시간을 골라 주세요.")
+    return menu, date, start
+
+
+def validate(data):
+    menu, date, start = validate_slot(data)
+    designer = data.get("designer") or "any"
+    if designer != "any" and not designer_of(designer):
+        raise BookingError("선생님을 다시 골라 주세요.")
     name = str(data.get("name") or "").strip()[:20]
     if not name:
         raise BookingError("이름을 적어 주세요.")
@@ -273,8 +282,6 @@ def create_booking(data, source):
         raise BookingError("예약하지 못했어요. 새로고침 후 다시 시도해 주세요.")
     b = validate(data)
     now = now_kst()
-    if b["date"] == now.date().isoformat() and b["start"] <= now.hour * 60 + now.minute:
-        raise BookingError("이미 지난 시간이에요. 다른 시간을 골라 주세요.")
     conn = database.connect()
     try:
         # 두 사람이 동시에 같은 시간을 눌러도 한 명만 예약되게 장부를 잠가요
@@ -404,11 +411,13 @@ def api_availability_all():
     days = [d for d in open_days() if not d["closed"]]
     if not days:
         return jsonify(days={})
+    change = str(request.args.get("change") or "")[:64]  # 예약 변경 중이면 그 손님의 지금 예약은 빈 시간으로 봐요
     conn = database.connect()
     try:
         rows = conn.fetchall(
-            'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\'',
-            (days[0]["date"], days[-1]["date"]))
+            'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\''
+            + (" AND (token IS NULL OR token <> ?)" if len(change) >= 10 else ""),
+            (days[0]["date"], days[-1]["date"]) + ((change,) if len(change) >= 10 else ()))
     finally:
         conn.close()
     busy_by_date = {}
@@ -478,6 +487,10 @@ def public_booking(b, conn=None):
         if out["can_review"]:
             out["review_points"] = ai_review.points_for(b["menu"])
         out["review_note"] = problem if not r else ""
+        change_problem = self_change_problem(b, conn)
+        out["can_change"] = not change_problem
+        out["change_note"] = change_problem
+        out["menu"] = b["menu"]
     return out
 
 
@@ -533,6 +546,108 @@ def api_my_lookup():
             add_event(conn, "lookup_fail", who)
             return jsonify(error="번호와 예약번호가 맞는 예약이 없어요. 다시 확인해 주세요."), 404
         return jsonify(bookings=[public_booking(b, conn)], my_url=f"/my/{b['token']}" if b.get("token") else None)
+    finally:
+        conn.close()
+
+
+# ===== 손님: 직접 예약 변경·취소 ('내 예약 확인' 화면, 확인 링크 token으로) =====
+SELF_CHANGE_MAX_PER_HOUR = 10
+
+
+def booking_start_dt(b):
+    d = datetime.fromisoformat(b["date"])
+    return d.replace(hour=b["start"] // 60, minute=b["start"] % 60, tzinfo=KST)
+
+
+def self_change_problem(b, conn=None):
+    """손님이 직접 바꾸거나 취소할 수 없는 이유 (되면 빈 글자)."""
+    if b["status"] != "booked":
+        return "취소된 예약이에요."
+    hours = SHOP.get("self_change_hours", 3)
+    left = booking_start_dt(b) - now_kst()
+    if left.total_seconds() <= 0:
+        return "이미 지난 예약이에요."
+    if left < timedelta(hours=hours):
+        return f"예약 {hours}시간 전부터는 변경·취소를 가게로 연락 주세요."
+    if conn is not None:
+        n = conn.fetchone("SELECT COUNT(*) AS n FROM booking_changes WHERE booking_id = ? AND kind = 'change'", (b["id"],))
+        if n and int(n["n"]) >= SHOP.get("self_change_max", 3):
+            return f"예약 변경은 {SHOP.get('self_change_max', 3)}번까지 할 수 있어요. 더 바꾸려면 가게로 연락 주세요."
+    return ""
+
+
+def self_change_start(conn, token):
+    """잠금 → 손님 예약 찾기 → 바꿀 수 있는지 확인. 문제가 있으면 BookingError."""
+    who = client_key()
+    if count_events(conn, "self_change", who, 3600) >= SELF_CHANGE_MAX_PER_HOUR:
+        raise TooManyRequests("잠시 후 다시 시도하거나 가게로 연락 주세요.")
+    add_event(conn, "self_change", who)
+    conn.begin_locked()
+    b = conn.fetchone("SELECT * FROM bookings WHERE token = ?", (str(token)[:64],)) if len(str(token)) >= 10 else None
+    if not b:
+        err = BookingError("예약을 찾을 수 없어요.")
+        err.status = 404
+        raise err
+    problem = self_change_problem(b, conn)
+    if problem:
+        raise BookingError(problem)
+    return b
+
+
+@app.post("/api/my/<token>/cancel")
+def api_my_cancel(token):
+    conn = database.connect()
+    try:
+        b = self_change_start(conn, token)
+        conn.execute("UPDATE bookings SET status = 'canceled' WHERE id = ?", (b["id"],))
+        now = now_kst()
+        conn.execute("INSERT INTO booking_changes (booking_id, kind, detail, at) VALUES (?, 'cancel', '', ?)",
+                     (b["id"], now.isoformat(timespec="seconds")))
+        text = sms.cancel_text(b)
+        sms.send_sms(conn, b["id"], "cancel", b["phone"], text, now)
+        conn.commit()
+        b["status"] = "canceled"
+        return jsonify(ok=True, sms=text, bookings=[public_booking(b, conn)])
+    except BookingError as e:
+        conn.rollback()
+        return jsonify(error=str(e)), e.status
+    finally:
+        conn.close()
+
+
+@app.post("/api/my/<token>/change")
+def api_my_change(token):
+    """손님이 직접 날짜·시간(·시술)을 바꿔요. 예약번호와 확인 링크는 그대로예요."""
+    data = request.get_json(silent=True) or {}
+    conn = database.connect()
+    try:
+        b = self_change_start(conn, token)
+        menu, date, start = validate_slot(data)
+        end = start + menu["min"]
+        if (date, start, menu["id"]) == (b["date"], b["start"], b["menu"]):
+            raise BookingError("지금 예약과 같은 시간이에요. 다른 시간을 골라 주세요.")
+        others = conn.fetchall(
+            'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\' AND id <> ?', (date, b["id"]))
+        busy = [(r["designer"], r["start"], r["end"]) for r in others]
+        # 되도록 같은 선생님으로, 안 되면 빈 선생님으로
+        designer = free_designer(busy, b["designer"], start, end) or free_designer(busy, "any", start, end)
+        if not designer:
+            raise BookingError("방금 다른 예약이 들어왔어요. 다른 시간을 골라 주세요.")
+        old = dict(b)
+        conn.execute('UPDATE bookings SET date = ?, start = ?, "end" = ?, designer = ?, menu = ? WHERE id = ?',
+                     (date, start, end, designer, menu["id"], b["id"]))
+        now = now_kst()
+        detail = f"{sms.date_label(old['date'])} {sms.time_label(old['start'])} → {sms.date_label(date)} {sms.time_label(start)}"
+        conn.execute("INSERT INTO booking_changes (booking_id, kind, detail, at) VALUES (?, 'change', ?, ?)",
+                     (b["id"], detail, now.isoformat(timespec="seconds")))
+        b.update(date=date, start=start, end=end, designer=designer, menu=menu["id"])
+        text = sms.change_text(b, old)
+        sms.send_sms(conn, b["id"], "change", b["phone"], text, now)
+        conn.commit()
+        return jsonify(ok=True, sms=text, booking=booking_summary(b), my_url=f"/my/{b['token']}")
+    except BookingError as e:
+        conn.rollback()
+        return jsonify(error=str(e)), e.status
     finally:
         conn.close()
 
@@ -995,10 +1110,27 @@ def api_owner_new():
     try:
         latest = conn.fetchone("SELECT MAX(id) AS m FROM bookings")
         latest_id = int(latest["m"] or 0) if latest else 0
+        # 손님이 직접 바꾸거나 취소한 것도 같이 알려줘요 (after_change: 마지막으로 본 기록 번호)
+        lc = conn.fetchone("SELECT MAX(id) AS m FROM booking_changes")
+        latest_change = int(lc["m"] or 0) if lc else 0
         try:
             after = int(request.args.get("after", ""))
         except ValueError:
-            return jsonify(latest_id=latest_id, bookings=[])
+            return jsonify(latest_id=latest_id, bookings=[], latest_change_id=latest_change, changes=[])
+        changes = []
+        try:
+            after_change = int(request.args.get("after_change", ""))
+        except ValueError:
+            after_change = None
+        if after_change is not None:
+            for c in conn.fetchall(
+                    'SELECT c.id AS change_id, c.kind, c.detail, b.id AS booking_id, b.date, b.start, b."end", b.menu, b.designer, '
+                    "b.name, b.phone FROM booking_changes c JOIN bookings b ON b.id = c.booking_id "
+                    "WHERE c.id > ? ORDER BY c.id LIMIT 20", (after_change,)):
+                info = booking_summary(c)
+                changes.append({"id": c["change_id"], "kind": c["kind"], "detail": c["detail"], "booking_id": c["booking_id"],
+                                "date": c["date"], "date_label": info["date_label"], "time_label": info["time_label"],
+                                "name": c["name"], "menu_name": info["menu_name"]})
         rows = conn.fetchall("SELECT * FROM bookings WHERE id > ? ORDER BY id LIMIT 20", (after,))
         out = []
         for r in rows:
@@ -1006,7 +1138,7 @@ def api_owner_new():
             out.append({"id": r["id"], "date": r["date"], "date_label": info["date_label"],
                         "time_label": info["time_label"], "name": r["name"], "menu_name": info["menu_name"],
                         "designer_name": info["designer_name"], "source": r["source"], "status": r["status"]})
-        return jsonify(latest_id=latest_id, bookings=out)
+        return jsonify(latest_id=latest_id, bookings=out, latest_change_id=latest_change, changes=changes)
     finally:
         conn.close()
 

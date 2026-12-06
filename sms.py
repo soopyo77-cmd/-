@@ -60,6 +60,26 @@ def cancel_text(b):
     )
 
 
+def change_text(b, old):
+    """손님이 직접 예약을 바꿨을 때. old: 바꾸기 전 예약."""
+    menu = menu_of(b["menu"])
+    lines = [
+        f"[{SHOP['name']}] 예약 변경 안내",
+        "",
+        f"{b['name']} 고객님, 예약이 변경되었습니다.",
+        "",
+        f"▶ 변경 전: {date_label(old['date'])} {time_label(old['start'])}",
+        f"▶ 변경 후: {date_label(b['date'])} {time_label(b['start'])}",
+        f"▶ 시술: {menu['name']} ({designer_of(b['designer'])['name']})",
+    ]
+    if b.get("code"):
+        lines.append(f"▶ 예약번호: {b['code']}")
+    if b.get("token"):
+        lines += ["", my_link_line(b)]
+    lines.append(f"문의: {SHOP['phone']}")
+    return "\n".join(lines)
+
+
 def remind_text(b):
     lines = [
         f"[{SHOP['name']}] 방문 안내",
