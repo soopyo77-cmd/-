@@ -11,14 +11,18 @@
 <link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
 <link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/site.css">
 </head>
-<body>
-<div class="wrap">
-  <a class="back" href="/dongtan">← 동탄호수점</a>
+<body class="site">
+<header class="topbar">
+  <a class="tb-btn" href="/dongtan" aria-label="동탄호수점 처음 화면으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <a class="tb-logo" href="/dongtan" aria-label="티앤리 동탄호수점 처음 화면">TANRY</a>
   <a class="kakao-btn" id="kakaoBtn" href="/" target="_blank" rel="noopener" hidden aria-label="카카오톡 채널로 문의하기" title="카카오톡 문의"><img src="/static/kakao.svg" alt=""></a>
-  <div class="brand">
-    <h1 class="logo-mini">TANRY</h1>
-    <p class="brand-sub"><b>동탄호수점</b> · 예약하기 · 매일 10:00–20:00</p>
+</header>
+<div class="wrap">
+  <div class="page-head">
+    <p>동탄호수점 · 매일 10:00–20:00</p>
+    <h1>예약하기</h1>
   </div>
 
   <div id="bookView" class="wrap" style="max-width:none">

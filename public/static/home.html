@@ -12,18 +12,22 @@
 <link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
 <link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/site.css">
 </head>
-<body>
+<body class="site page-home has-cta">
+<header class="topbar">
+  <button class="tb-btn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="menuDrawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <a class="tb-logo" href="/dongtan" aria-label="티앤리 동탄호수점 처음 화면">TANRY</a>
+  <a class="kakao-btn" id="kakaoBtn" href="/" target="_blank" rel="noopener" hidden aria-label="카카오톡 채널로 문의하기" title="카카오톡 문의"><img src="/static/kakao.svg" alt=""></a>
+</header>
 <div class="wrap">
-  <a class="back" href="/">← 지점 선택</a>
   <!-- 가게 소개 -->
-  <section class="hero">
-    <button class="menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="menuDrawer"><span></span><span></span><span></span></button>
-    <a class="kakao-btn" id="kakaoBtn" href="/" target="_blank" rel="noopener" hidden aria-label="카카오톡 채널로 문의하기" title="카카오톡 문의"><img src="/static/kakao.svg" alt=""></a>
-    <div class="brand">
-      <h1 class="logo-mini">TANRY</h1>
-      <p class="brand-sub"><b>동탄호수점</b> · 네일 · 속눈썹 · 왁싱 · 매일 10:00–20:00</p>
-    </div>
+  <section class="home-hero" id="homeHero">
+    <p class="hh-mark">TANRY</p>
+    <span class="logo-line" aria-hidden="true"></span>
+    <p class="logo-sub">Nail · Eyelashes · Waxing</p>
+    <h1 class="hh-branch">동탄호수점</h1>
+    <p class="hh-hours">매일 10:00 – 20:00</p>
     <div class="event" id="eventBox" hidden><b>EVENT</b><span id="eventText"></span></div>
   </section>
 
@@ -42,16 +46,19 @@
       <dt>전화</dt><dd id="phone">-</dd>
       <dt>영업</dt><dd id="hours">매일 10:00 – 20:00</dd>
     </dl>
-    <div class="row-btns">
-      <a class="btn ghost" id="mapBtn" href="https://map.naver.com/" target="_blank" rel="noopener"><img class="ig-logo" src="/static/naver-map.svg" alt="">지도 보기</a>
-      <a class="btn ghost" id="instaBtn" href="https://www.instagram.com/" target="_blank" rel="noopener"><img class="ig-logo" src="/static/instagram.svg" alt="">디자인 보러가기</a>
-    </div>
+    <nav class="row-links" aria-label="바로가기">
+      <a class="row-link" id="mapBtn" href="https://map.naver.com/" target="_blank" rel="noopener"><img src="/static/naver-map.svg" alt="">네이버 지도에서 보기</a>
+      <a class="row-link" id="instaBtn" href="https://www.instagram.com/" target="_blank" rel="noopener"><img src="/static/instagram.svg" alt="">인스타그램에서 디자인 보기</a>
+      <a class="row-link" href="/reviews"><span class="rl-ico" aria-hidden="true">★</span>손님 리뷰</a>
+      <a class="row-link" href="/my"><span class="rl-ico" aria-hidden="true">✓</span>내 예약 확인</a>
+    </nav>
   </section>
 
-  <a class="btn big" href="/book">예약하러 가기</a>
-  <a class="btn ghost" href="/my">내 예약 확인하기</a>
-  <p class="footer"><a href="/privacy">개인정보처리방침</a></p>
+  <p class="footer"><a href="/">지점 선택</a> · <a href="/privacy">개인정보처리방침</a></p>
 </div>
+
+<!-- 아래에 늘 떠 있는 예약 버튼 -->
+<div class="bottom-cta"><a class="btn" href="/book">예약하기</a></div>
 
 <!-- 왼쪽 위 메뉴 -->
 <dialog class="drawer" id="menuDrawer" aria-label="메뉴">
@@ -62,8 +69,10 @@
   </div>
   <nav class="drawer-nav">
     <a href="/reviews"><span class="drawer-ico" aria-hidden="true">★</span>리뷰 보기</a>
+    <a href="/book"><span class="drawer-ico" aria-hidden="true">＋</span>예약하기</a>
     <a href="/my"><span class="drawer-ico" aria-hidden="true">✓</span>내 예약 확인</a>
     <a id="drawerInsta" href="https://www.instagram.com/" target="_blank" rel="noopener"><img class="drawer-ico" src="/static/instagram.svg" alt="">인스타그램</a>
+    <a href="/"><span class="drawer-ico" aria-hidden="true">⌂</span>지점 선택</a>
   </nav>
  </div>
 </dialog>

@@ -1,0 +1,94 @@
+/* 손님 화면 디자인 (맨 앞·동탄호수점·예약·내 예약·리뷰) — 관리자 화면은 style.css 그대로예요
+   상자(카드) 대신 여백과 가는 선으로 나누고, 위에는 TANRY 막대, 동탄호수점 화면엔 아래 예약 버튼 */
+body.site { padding: 0 0 calc(40px + env(safe-area-inset-bottom)); }
+body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+.site .wrap { padding: 4px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); gap: 26px; }
+.site .wrap .wrap { padding: 0; gap: 26px; }
+
+/* ----- 위쪽 막대 ----- */
+.topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+  min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right), calc(50% - 322px)) 0 max(8px, env(safe-area-inset-left), calc(50% - 322px));
+  background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.tb-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--fg); cursor: pointer; padding: 0; text-decoration: none; }
+.tb-btn svg { width: 24px; height: 24px; }
+.tb-btn:active { background: var(--accent-soft); }
+.tb-logo { justify-self: center; margin-right: -0.3em; font-family: "Cormorant Garamond", "Times New Roman", serif; font-weight: 500; font-size: 1.4rem;
+  letter-spacing: 0.3em; color: var(--accent); text-decoration: none; line-height: 1; transition: opacity 0.2s; }
+.topbar .kakao-btn { position: static; grid-column: 3; justify-self: end; width: 36px; height: 36px; border-radius: 10px; margin-right: 4px; }
+/* 동탄호수점 화면: 큰 로고가 보이는 동안엔 위 막대 로고를 숨겨요 */
+.page-home .topbar:not(.show-logo) .tb-logo { opacity: 0; pointer-events: none; }
+
+/* ----- 페이지 제목 ----- */
+.page-head { padding-top: 18px; }
+.page-head p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.page-head h1 { margin: 2px 0 0; font-size: 1.8rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.25; }
+
+/* ----- 구역: 상자 없이 가는 선으로 ----- */
+.site .step { background: none; border: 0; border-radius: 0; padding: 0; gap: 14px; }
+.site .wrap > .step + .step, .site .wrap .wrap > .step + .step, .site .home-hero + .step { border-top: 1px solid var(--line); padding-top: 26px; }
+.site .step h2 { font-family: var(--body); font-weight: 800; font-size: 1.15rem; letter-spacing: -0.025em; align-items: center; }
+.site .step h2 .n { font-family: "Cormorant Garamond", serif; font-weight: 500; font-size: 1.55rem; line-height: 1; min-width: 0.7em; }
+.site .step h2 .pick { font-weight: 600; color: var(--accent); }
+.site .hint { font-size: 0.86rem; }
+
+/* ----- 고르는 칸: 흰 바탕, 옅은 선, 둥글게 ----- */
+.site .opt, .site .day, .site .time, .site .chip { border-color: color-mix(in srgb, var(--line) 80%, transparent); background: var(--paper); }
+.site .opt { border-radius: 14px; min-height: 62px; padding: 12px 14px; }
+.site .opt b { font-family: var(--body); font-weight: 700; letter-spacing: -0.02em; }
+.site .day { border-radius: 14px; padding: 7px 0; }
+.site .day b { font-family: var(--body); font-weight: 700; }
+.site .time { border-radius: 12px; font-weight: 600; }
+.site .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.site .day[aria-pressed="true"], .site .time[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.site .chip.on { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.site .opt[aria-pressed="true"] { background: var(--accent-soft); }
+.site .cat { font-family: var(--body); letter-spacing: 0; font-size: 0.84rem; font-weight: 700; color: var(--muted); margin-top: 12px; }
+.site .chip { border-radius: 12px; justify-content: center; color: var(--fg); font-weight: 600; }
+.site a.chip { border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
+.site .field input, .site .field textarea { border-radius: 12px; padding: 12px 14px; }
+
+/* ----- 버튼 ----- */
+.site .btn { font-family: var(--body); font-weight: 700; letter-spacing: -0.015em; border-radius: 14px; }
+.site .btn.ghost { background: var(--paper); border-color: var(--line); }
+.site .btn.small { border-radius: 10px; }
+
+/* ----- 동탄호수점 첫 화면 ----- */
+.home-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 30px 0 4px; }
+.hh-mark { margin: 0 -0.32em 0 0; font-family: "Cormorant Garamond", "Times New Roman", serif; font-weight: 500; font-size: clamp(2.9rem, 15vw, 3.8rem);
+  line-height: 1; letter-spacing: 0.32em; color: var(--accent); }
+.hh-branch { margin: 16px 0 0; font-size: 1.55rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.2; }
+.hh-hours { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.home-hero .event { width: 100%; margin-top: 12px; text-align: left; border-radius: 14px; padding: 12px 14px; }
+.site #todayTimes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 360px) { .site #todayTimes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.site #todayTimes .chip { padding: 0 4px; font-size: 0.86rem; }
+.site dl.info { font-size: 0.95rem; gap: 8px 16px; }
+
+/* 줄 링크 (지도·인스타·리뷰·내 예약) */
+.row-links { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 4px; }
+.row-link { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; }
+.row-link::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.35rem; line-height: 1; }
+.row-link img, .rl-ico { width: 22px; height: 22px; flex: 0 0 auto; }
+.rl-ico { display: inline-grid; place-items: center; color: var(--accent); }
+.row-link:active { background: var(--accent-soft); }
+
+/* 아래에 늘 떠 있는 예약 버튼 */
+.bottom-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+  padding: 14px max(20px, env(safe-area-inset-right), calc(50% - 310px)) calc(14px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left), calc(50% - 310px));
+  background: linear-gradient(to top, var(--bg) 62%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+.bottom-cta .btn { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 54px; font-size: 1.08rem; text-decoration: none;
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 80%, transparent); }
+
+.site .footer { text-align: center; font-size: 0.84rem; color: var(--muted); }
+.site .footer a { color: var(--muted); }
+
+/* ----- 맨 앞 화면 (지점 선택) ----- */
+.site.landing-page .branches { gap: 0; border-top: 1px solid var(--line); }
+.site .branch { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 20px 2px; }
+.site .branch-name { font-family: var(--body); font-weight: 700; letter-spacing: -0.02em; }
+.site .branch-btn { border-radius: 999px; min-width: 0; padding: 9px 18px; font-size: 0.92rem; }
+
+/* ----- 내 예약·리뷰 카드 조금 부드럽게 ----- */
+.site .bk-card { border-radius: 16px; border-left-width: 1px; border-color: var(--line); }
+.site .rv-summary .btn { width: 100%; }

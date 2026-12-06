@@ -47,3 +47,9 @@ const drawer = $("menuDrawer");
 $("menuBtn").addEventListener("click", () => drawer.showModal());
 $("menuClose").addEventListener("click", () => drawer.close());
 drawer.addEventListener("click", e => { if (e.target === drawer) drawer.close(); });
+
+// 큰 TANRY 로고가 화면에서 사라지면 위 막대에 작은 로고를 보여줘요
+const hero = $("homeHero"), bar = document.querySelector(".topbar");
+if (hero && bar && "IntersectionObserver" in window) {
+  new IntersectionObserver(([e]) => bar.classList.toggle("show-logo", !e.isIntersecting), { rootMargin: "-56px 0px 0px 0px" }).observe(hero);
+} else if (bar) bar.classList.add("show-logo");
