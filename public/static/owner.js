@@ -913,7 +913,11 @@ document.querySelectorAll("#adminNav a").forEach(a => a.addEventListener("click"
   e.preventDefault();
   const hash = a.dataset.go === "main" ? "" : "#" + a.dataset.go;
   if (location.hash !== hash) history.pushState(null, "", location.pathname + hash);
-  adminDrawer.close(); showView();
+  adminDrawer.close(); setTimeout(showViewSmooth, 200);  // 메뉴가 닫힌 뒤 화면을 바꿔요
 }));
-window.addEventListener("popstate", showView);
+// 관리자 화면 안에서 바꿀 때도 부드럽게 겹쳐 바뀌어요
+function showViewSmooth() {
+  if (document.startViewTransition) document.startViewTransition(showView); else showView();
+}
+window.addEventListener("popstate", showViewSmooth);
 showView();

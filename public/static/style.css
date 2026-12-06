@@ -510,3 +510,16 @@ dialog[open]::backdrop { animation: pop-fade 0.3s ease-out both; }
 dialog[data-closing]::backdrop { animation: fade-out 0.22s ease-in both; }
 /* 취소 완료 화면 (체크 표시) */
 .cp-done:not([hidden]) { animation: pop-spring 0.7s var(--spring) both, pop-fade 0.2s ease-out both; }
+
+/* ===== 화면 넘김: 깜빡이지 않고 부드럽게 겹쳐 바뀌어요 (크롬·사파리 최신) ===== */
+html { background: var(--bg); }   /* 새 화면을 그리기 전 잠깐 보이는 흰 바탕 방지 (어두운 모드) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-out 0.2s ease-in both; }
+::view-transition-new(root) { animation: vt-in 0.38s var(--smooth) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+/* 위쪽 막대(로고·뒤로 가기)는 화면이 바뀌어도 그대로 있어요 */
+.topbar { view-transition-name: topbar; }
+::view-transition-group(topbar) { animation-duration: 0.3s; }
+/* 화면 안에서 내용이 나중에 채워질 때도 살짝 나타나게 */
+@keyframes soft-in { from { opacity: 0; } }

@@ -1719,7 +1719,7 @@ def privacy_page():
 
 
 SECURITY_HEADERS = {
-    "Content-Security-Policy": ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "Content-Security-Policy": ("default-src 'self'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; "
                                 "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
                                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"),
     "X-Content-Type-Options": "nosniff",
