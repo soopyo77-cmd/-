@@ -86,14 +86,11 @@ function render(bookings) {
 }
 
 // 아래 버튼: 바꿀 수 있는 예약이면 [예약 변경하기] [예약 취소하기], 아니면 [가게에 전화하기] [새로 예약하기]
-let cancelArmed = false;
 function showChangeButtons(bookings) {
   const b = myToken && bookings.find(x => x.status === "booked");
   const can = !!(b && b.can_change);
   $("changeBtns").hidden = !can;
   $("otherBtns").hidden = can;
-  cancelArmed = false;
-  $("cancelBtn").textContent = "예약 취소하기"; $("cancelBtn").disabled = false;
   if (can) {
     $("changeBtn").href = "/book?change=" + encodeURIComponent(myToken);
     $("changeHint").textContent = "예약 3시간 전까지 직접 변경하거나 취소할 수 있어요.";
@@ -104,19 +101,39 @@ function showChangeButtons(bookings) {
   }
   $("changeHint").hidden = !$("changeHint").textContent;
 }
-$("cancelBtn").addEventListener("click", async () => {
-  const btn = $("cancelBtn"), st = $("changeStatus");
-  if (!cancelArmed) { cancelArmed = true; btn.replaceChildren("정말 취소할까요?", Object.assign(document.createElement("small"), { className: "btn-sub", textContent: "한 번 더 눌러 주세요" })); return; }
-  btn.disabled = true; btn.textContent = "취소하는 중…";
+// [예약 취소하기] → 확인 창 (아니요 / 취소할게요) → 체크 표시와 함께 "예약이 취소되었어요"
+const pop = $("cancelPop");
+$("cancelBtn").addEventListener("click", () => {
+  const b = shown.find(x => x.status === "booked");
+  $("cpWhen").replaceChildren(...(b ? [`${b.date_label} ${b.time_label}`, Object.assign(document.createElement("span"), { textContent: b.menu_name })] : []));
+  $("cpAsk").hidden = false; $("cpDone").hidden = true; $("cpStatus").hidden = true;
+  $("cpYes").disabled = false; $("cpYes").textContent = "취소할게요";
+  pop.classList.remove("closing");
+  pop.showModal();
+  $("cpNo").focus();
+});
+function closePop() {
+  if (!pop.open || pop.classList.contains("closing")) return;
+  pop.classList.add("closing");
+  setTimeout(() => { pop.close(); pop.classList.remove("closing"); }, 160);
+}
+$("cpNo").addEventListener("click", closePop);
+$("cpOk").addEventListener("click", closePop);
+pop.addEventListener("click", e => { if (e.target === pop && $("cpDone").hidden === false) closePop(); else if (e.target === pop && !$("cpYes").disabled) closePop(); });
+pop.addEventListener("cancel", e => { if ($("cpYes").disabled && $("cpDone").hidden) e.preventDefault(); });  // 취소하는 중에는 닫히지 않게
+$("cpYes").addEventListener("click", async () => {
+  const yes = $("cpYes");
+  yes.disabled = true; yes.textContent = "취소하는 중…";
   try {
     const r = await fetch("/api/my/" + encodeURIComponent(myToken) + "/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || "취소하지 못했어요. 가게로 연락 주세요.");
     render(data.bookings);
-    showStatus(st, "ok", "예약이 취소됐어요. 취소 안내 문자를 보내드렸어요.");
+    $("cpAsk").hidden = true; $("cpDone").hidden = false;
+    $("cpDoneTitle").focus();
   } catch (e) {
-    cancelArmed = false; btn.disabled = false; btn.textContent = "예약 취소하기";
-    showStatus(st, "err", e instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : e.message);
+    yes.disabled = false; yes.textContent = "취소할게요";
+    showStatus($("cpStatus"), "err", e instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : e.message);
   }
 });
 if (new URLSearchParams(location.search).get("changed") === "1") {

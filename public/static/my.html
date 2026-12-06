@@ -53,6 +53,28 @@
     </form>
   </section>
 </div>
+<!-- 예약 취소 확인 창 -->
+<dialog class="cancel-pop" id="cancelPop" aria-labelledby="cancelPopTitle">
+  <div class="cp-ask" id="cpAsk">
+    <h2 id="cancelPopTitle">정말 취소할까요?</h2>
+    <p class="cp-when" id="cpWhen"></p>
+    <p class="hint">취소하면 되돌릴 수 없어요.</p>
+    <div class="row-btns">
+      <button type="button" class="btn ghost" id="cpNo">아니요</button>
+      <button type="button" class="btn cp-yes" id="cpYes">취소할게요</button>
+    </div>
+    <div class="status" id="cpStatus" hidden></div>
+  </div>
+  <div class="cp-done" id="cpDone" hidden>
+    <svg class="cp-check" viewBox="0 0 52 52" aria-hidden="true">
+      <circle cx="26" cy="26" r="23" fill="none"/>
+      <path d="M15 27l7.5 7.5L37.5 19" fill="none"/>
+    </svg>
+    <h2 tabindex="-1" id="cpDoneTitle">예약이 취소되었어요</h2>
+    <p class="hint">취소 안내 문자를 보내드렸어요.</p>
+    <button type="button" class="btn" id="cpOk">확인</button>
+  </div>
+</dialog>
 <script src="/static/review-photos.js"></script>
 <script src="/static/review-form.js"></script>
 <script src="/static/my.js"></script>

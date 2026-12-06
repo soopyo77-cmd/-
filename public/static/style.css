@@ -429,5 +429,34 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 @keyframes mic-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--bad) 0%, transparent); } }
 .mic-tip { margin: -6px 0 0; text-align: center; font-size: 0.8rem; color: var(--muted); }
 .mic-tip[hidden] { display: none; }
-/* 버튼 안 두 번째 줄 작은 글씨 (예: 정말 취소할까요? / 한 번 더 눌러 주세요) */
-.btn .btn-sub { display: block; font-size: 0.78em; font-weight: 500; opacity: 0.8; margin-top: 2px; }
+
+/* 예약 취소 확인 창: 스프링처럼 튀어나와요 */
+.cancel-pop { width: min(340px, calc(100vw - 40px)); border: 0; border-radius: 22px; padding: 26px 22px 22px;
+  background: var(--paper); color: var(--fg); text-align: center; box-shadow: 0 24px 60px rgb(0 0 0 / 0.25); }
+.cancel-pop::backdrop { background: rgb(20 12 24 / 0.5); }
+.cancel-pop[open] { animation: pop-spring 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.cancel-pop[open]::backdrop { animation: pop-fade 0.2s ease-out both; }
+.cancel-pop.closing { animation: pop-out 0.16s ease-in both; }
+.cancel-pop.closing::backdrop { animation: pop-fade 0.16s ease-in reverse both; }
+.cancel-pop h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.cancel-pop .cp-when { margin: 0 0 4px; font-weight: 600; word-break: keep-all; }
+.cancel-pop .cp-when span { display: block; font-weight: 500; color: var(--muted); }
+.cancel-pop .hint { margin: 0 0 18px; }
+.cancel-pop .row-btns { margin: 0; }
+.cancel-pop .cp-yes { background: var(--bad); border-color: var(--bad); color: #fff; }
+.cancel-pop .status { margin-top: 12px; text-align: left; }
+.cancel-pop .cp-done .btn { width: 100%; }
+.cancel-pop .cp-done h2:focus { outline: none; }
+.cp-done:not([hidden]) { animation: pop-spring 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+/* 체크 표시를 그리는 모습 */
+.cp-check { width: 68px; height: 68px; margin: 2px auto 14px; display: block; }
+.cp-check circle, .cp-check path { stroke: var(--ok); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.cp-check circle { stroke-dasharray: 145; stroke-dashoffset: 145; animation: draw 0.5s ease-out 0.1s forwards; }
+.cp-check path { stroke-dasharray: 36; stroke-dashoffset: 36; animation: draw 0.32s ease-out 0.55s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop-spring { 0% { opacity: 0; transform: scale(0.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.92); } }
+@keyframes pop-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cancel-pop[open], .cp-done:not([hidden]) { animation: pop-fade 0.15s ease-out both; }
+}
