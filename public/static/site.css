@@ -122,3 +122,87 @@ body.site.has-cta { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .car-dots i.on { width: 18px; background: var(--accent); }
 @media (min-width: 560px) { .car-slide { flex-basis: 46%; } }
 .home-hero .event #eventText { white-space: pre-line; word-break: keep-all; }
+
+/* =====================================================================
+   누드 핑크 & 로즈골드 테마 — 네일샵 느낌
+   알약 모양 버튼, 로즈골드 그라데이션, 크림색 칸, 샴페인 골드 가는 선과 작은 반짝이(✦)
+   ===================================================================== */
+.site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening) { background: linear-gradient(135deg, var(--btn-1) 0%, var(--btn-2) 100%); }
+
+/* 바탕: 위쪽에서 은은하게 퍼지는 분홍빛 */
+body.site { background: radial-gradient(130% 55% at 50% -8%, var(--glow) 0%, transparent 62%) no-repeat, var(--bg); }
+
+/* 로고: 로즈골드 글씨 */
+.tb-logo, .hh-mark, .logo, .drawer-logo {
+  background: linear-gradient(120deg, var(--rose-1) 0%, var(--rose-2) 45%, var(--gold) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo-line { height: 1px; width: 64px; opacity: 1; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.logo-sub { color: var(--accent); opacity: 0.85; }
+/* 큰 로고 옆 작은 반짝이 */
+.hh-mark, .logo { position: relative; }
+.hh-mark::after, .logo::after { content: "✦"; position: absolute; top: -0.12em; right: -0.05em; font-size: 0.28em; letter-spacing: 0;
+  color: var(--gold); -webkit-text-fill-color: var(--gold); animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(20deg); } }
+
+/* 페이지 제목: 위 작은 글씨는 로즈골드로, 제목 아래 짧은 금색 선 */
+.page-head p { color: var(--accent); font-weight: 600; letter-spacing: 0.02em; }
+.page-head p::before { content: "✦ "; color: var(--gold); }
+.page-head h1::after { content: ""; display: block; width: 36px; height: 2px; margin-top: 12px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--rose-1), var(--gold)); }
+
+/* 구역 사이 선: 가운데가 진하고 양 끝이 사라지는 샴페인 골드 선 */
+.site .wrap > .step + .step, .site .wrap .wrap > .step + .step, .site .home-hero + .step {
+  border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 70%, transparent), transparent) 1; }
+.site .step h2 .n { color: var(--gold); font-style: italic; }
+
+/* 고르는 칸: 크림색, 더 둥글게, 아주 옅은 장밋빛 그림자 */
+.site .opt, .site .day, .site .time, .site .chip { background: var(--paper); border-color: var(--line);
+  box-shadow: 0 6px 16px -14px color-mix(in srgb, var(--rose-2) 70%, transparent); transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s; }
+.site .opt { border-radius: 20px; }
+.site .day { border-radius: 18px; }
+.site .time { border-radius: 999px; }
+.site .opt:active, .site .day:active, .site .time:active { transform: scale(0.97); }
+.site .opt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--rose-1); box-shadow: inset 0 0 0 1px var(--rose-1), 0 8px 20px -14px var(--rose-2); }
+.site .day[aria-pressed="true"], .site .time[aria-pressed="true"], .site .chip.on {
+  background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); border-color: transparent; color: #fff; }
+.site .day[aria-pressed="true"] small { color: #fff; opacity: 0.85; }
+.site .cat { color: var(--accent); letter-spacing: 0.02em; }
+.site .cat::before { content: "✦ "; color: var(--gold); font-size: 0.8em; }
+.site .field input, .site .field textarea, .site select { border-radius: 14px; background: var(--paper); border-color: var(--line); }
+.site .field input:focus, .site .field textarea:focus, .site select:focus { border-color: var(--rose-1); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+
+/* 버튼: 알약 모양 + 로즈골드 그라데이션 + 살짝 빛나는 그림자 */
+.site .btn { border-radius: 999px; transition: transform 0.15s, box-shadow 0.2s, filter 0.2s; }
+.site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening) { border-color: transparent; color: #fff; box-shadow: 0 10px 22px -14px var(--rose-2); }
+.site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):disabled { filter: grayscale(0.5) opacity(0.55); box-shadow: none; }
+.site .btn:active:not(:disabled) { transform: scale(0.97); }
+.site .btn.ghost { background: var(--paper); border-color: color-mix(in srgb, var(--rose-1) 45%, var(--line)); color: var(--accent); }
+.site .btn.small { border-radius: 999px; }
+/* 아래 떠 있는 예약 버튼: 가끔 반짝 빛이 지나가요 */
+.bottom-cta .btn { position: relative; overflow: hidden; box-shadow: 0 14px 28px -14px var(--rose-2); }
+.bottom-cta .btn::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent); transform: skewX(-18deg); animation: sheen 4.5s ease-in-out infinite; }
+@keyframes sheen { 0%, 62% { left: -60%; } 100% { left: 130%; } }
+
+/* 이벤트 칸 */
+.home-hero .event { background: var(--paper); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 18px;
+  box-shadow: 0 10px 24px -20px var(--rose-2); }
+.home-hero .event b { background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #fff; border-radius: 999px; padding: 1px 10px;
+  font-size: 0.78rem; letter-spacing: 0.08em; align-self: flex-start; }
+
+/* 줄 링크·카드·상태 */
+.rl-ico { color: var(--gold); }
+.row-link::after { color: var(--rose-1); }
+.site .bk-card, .site .card { border-radius: 20px; background: var(--paper); box-shadow: 0 10px 24px -22px var(--rose-2); }
+.site .card { border-left-color: var(--rose-1); }
+.car-slide { border-radius: 22px; box-shadow: 0 14px 30px -20px var(--rose-2); }
+.car-dots i.on { background: linear-gradient(90deg, var(--rose-1), var(--rose-2)); }
+.site .tag { background: var(--accent-soft); color: var(--accent); }
+.site .tag.gray { background: var(--bubble); color: var(--muted); }
+.site .tag.cancel { background: var(--bad-soft); color: var(--bad); }
+
+/* 팝업창: 크림색 + 둥글게 */
+.site .ai-dialog, .site .cancel-pop, .site .scan-dialog { background: var(--paper); border-radius: 24px; border: 1px solid var(--line); }
+dialog.drawer { background: var(--paper); }
+.drawer-nav a { border-radius: 14px; }
+.drawer-ico { color: var(--gold); }

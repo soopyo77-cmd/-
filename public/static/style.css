@@ -1,27 +1,36 @@
 /* 티앤리 공통 디자인 — 색은 모두 여기 토큰에서 가져와요 */
 :root {
-  --bg: #f6f3f6;
-  --paper: #ffffff;
-  --fg: #2a2230;
-  --muted: #6f6478;
-  --line: #e4dce6;
-  --accent: #a8437a;
-  --accent-soft: #f6e4ee;
+  /* 누드 핑크 & 로즈골드 */
+  --bg: #f9f0ec;          /* 연한 누드 핑크 바탕 */
+  --paper: #fffcfa;       /* 크림 화이트 (칸·카드) */
+  --fg: #3b2a2f;          /* 진한 코코아 글씨 */
+  --muted: #8a7277;
+  --line: #eddcd6;
+  --accent: #a05462;      /* 로즈 (글씨로 써도 잘 읽히는 진하기) */
+  --accent-soft: #f7e4e0;
+  --rose-1: #c98b8f;      /* 로즈골드 그라데이션 밝은 쪽 */
+  --rose-2: #9b4f5e;      /* 진한 쪽 */
+  --gold: #c6a17f;        /* 장식용 샴페인 골드 (선·반짝이) */
+  --glow: #f3d9d2;        /* 위쪽 은은한 빛 */
+  --btn-1: #c4848a;       /* 버튼 그라데이션 (흰 글씨가 잘 보이는 진하기) */
+  --btn-2: #964a59;
   --ok: #2e7d58;
   --ok-soft: #e1f2e8;
   --bad: #b3261e;
   --bad-soft: #fbe5e3;
-  --bubble: #e9e6ec;
+  --bubble: #efe5e2;
   /* 둥근 제목 글씨: 나눔스퀘어라운드 / 본문 글씨: 프리텐다드 (요즘 웹사이트에서 가장 많이 쓰는 글꼴) */
   --round: "NanumSquareRound", "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --body: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --serif: "Cormorant Garamond", "Times New Roman", serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17131a; --paper: #211b25; --fg: #efe8f2; --muted: #a99db1; --line: #352c3a;
-    --accent: #e48bbb; --accent-soft: #3a2232; --ok: #74d3a3; --ok-soft: #173327;
-    --bad: #f2a29b; --bad-soft: #3d1d1a; --bubble: #2e2733;
+    --bg: #1b1416; --paper: #261c1f; --fg: #f4e8e5; --muted: #b8a1a5; --line: #3c2d31;
+    --accent: #e7a9a9; --accent-soft: #3a2629; --rose-1: #e9b8b0; --rose-2: #b9707a; --gold: #c9a684; --glow: #3a2427; --btn-1: #b9737d; --btn-2: #87404f;
+    --ok: #74d3a3; --ok-soft: #173327;
+    --bad: #f2a29b; --bad-soft: #3d1d1a; --bubble: #33272a;
     color-scheme: dark;
   }
 }
