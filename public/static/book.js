@@ -41,17 +41,16 @@ loadChange().then(from => { if (from === false) return; return BookingForm.start
     document.getElementById("doneTo").textContent = "받는 사람: " + phone;
     document.getElementById("doneSms").textContent = result.sms;
     document.getElementById("doneCode").textContent = result.booking.code || "";
-    if (result.booking.my_url && result.booking.my_url.startsWith("/my/")) document.getElementById("doneMy").href = result.booking.my_url;
+    if (result.booking.my_url && result.booking.my_url.startsWith("/my/")) {
+      document.getElementById("doneMy").href = result.booking.my_url;
+      // 방금 한 예약을 바로 바꿀 수 있게 예약 변경 화면으로 보내요
+      document.getElementById("doneChange").href = "/book?change=" + encodeURIComponent(result.booking.my_url.slice(4));
+    }
     document.getElementById("bookView").hidden = true;
     document.getElementById("doneView").hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }); }).catch(() => {});  // 불러오기에 실패하면 화면 위쪽에 이유가 나와요
-document.getElementById("againBtn").addEventListener("click", () => {
-  BookingForm.reset();
-  document.getElementById("doneView").hidden = true;
-  document.getElementById("bookView").hidden = false;
-});
 
 // 예약번호 복사 버튼
 document.getElementById("copyCode").addEventListener("click", async () => {
