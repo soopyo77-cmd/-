@@ -688,14 +688,14 @@ def test_kakao_channel_link(client, monkeypatch):
 
 
 # ===== 손님 리뷰 =====
-def past_booking(am, token="tok_past_visit_123456", name="김민지", days_ago=1, phone="010-1111-2222", start=600, end=640):
+def past_booking(am, token="tok_past_visit_123456", name="김민지", days_ago=1, phone="010-1111-2222", start=600, end=640, code="ABCDEFGH"):
     """며칠 전(기본: 어제) 다녀간 손님의 예약을 장부에 바로 넣어요."""
     day = (am.now_kst().date() - timedelta(days=days_ago)).isoformat()
     conn = am.database.connect()
     conn.insert(
         'INSERT INTO bookings (date, start, "end", designer, menu, name, phone, memo, source, status, created_at, code, token) '
-        "VALUES (?, ?, ?, 'suah', 'gel_one', ?, ?, '', 'online', 'booked', 'x', 'ABCDEFGH', ?)",
-        (day, start, end, name, phone, token))
+        "VALUES (?, ?, ?, 'suah', 'gel_one', ?, ?, '', 'online', 'booked', 'x', ?, ?)",
+        (day, start, end, name, phone, code, token))
     conn.close()
     return token
 
@@ -823,18 +823,21 @@ def test_review_allowed_once_treatment_started(client, monkeypatch):
     assert r.status_code == 400 and "시술을 받은 뒤" in r.get_json()["error"]
 
 
-def test_counter_qr_phone_only_review(client):
+def test_review_with_booking_code_only(client):
     am = client.app_module
     assert client.get("/review").status_code == 200
     client.get("/api/config")
-    past_booking(am, token="tok_counter_qr_0001", phone="010-5555-6666", name="최수빈")
-    past_booking(am, token="tok_counter_qr_old1", phone="010-5555-6666", days_ago=10)
+    past_booking(am, token="tok_counter_qr_0001", phone="010-5555-6666", name="최수빈", code="KM7P3QXA")
+    past_booking(am, token="tok_counter_qr_old1", phone="010-5555-6666", days_ago=10, code="OLDVISIT")
 
-    assert client.post("/api/reviews/find", json={"phone": "010-9999-0000"}).status_code == 404
-    r = client.post("/api/reviews/find", json={"phone": "01055556666"})
+    assert client.post("/api/reviews/find", json={"code": "abc"}).status_code == 400
+    assert client.post("/api/reviews/find", json={"code": "ZZZZZZZZ"}).status_code == 404
+    r = client.post("/api/reviews/find", json={"code": "OLDVISIT"})
+    assert r.status_code == 400 and "7일" in r.get_json()["error"]
+    r = client.post("/api/reviews/find", json={"code": " km7p-3qxa "})  # 소문자·띄어쓰기도 괜찮아요
     assert r.status_code == 200
     found = r.get_json()["bookings"]
-    assert len(found) == 1 and found[0]["name"] == "최*빈" and "token" not in found[0]
+    assert len(found) == 1 and found[0]["name"] == "최*빈" and "token" not in found[0] and "phone" not in found[0]
     ticket = found[0]["ticket"]
 
     # 표를 고치면 안 돼요
@@ -845,7 +848,7 @@ def test_counter_qr_phone_only_review(client):
     assert client.post("/api/reviews/delete", json={"ticket": ticket}).status_code == 400
     assert client.get("/api/reviews").get_json()["count"] == 1
 
-    r = client.post("/api/reviews/find", json={"phone": "010-5555-6666"})
+    r = client.post("/api/reviews/find", json={"code": "KM7P3QXA"})
     assert r.status_code == 409 and r.get_json()["all_done"] is True
 
 
@@ -877,7 +880,7 @@ def test_review_points_match_booked_menu(client):
     conn.close()
     b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
     assert "컬이 예뻐요" in b["review_points"] and "색감이 예뻐요" not in b["review_points"]
-    found = client.post("/api/reviews/find", json={"phone": "010-1111-2222"}).get_json()["bookings"][0]
+    found = client.post("/api/reviews/find", json={"code": "ABCDEFGH"}).get_json()["bookings"][0]
     assert found["review_points"] == b["review_points"]
 
 

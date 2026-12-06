@@ -1,14 +1,9 @@
-// review.html: 가게 카운터 QR로 들어온 손님이 휴대폰 번호만 넣고 리뷰를 써요
+// review.html: 리뷰 쓰기 — 예약번호 8자리만 넣고 리뷰를 써요 (가게 카운터 QR, 리뷰 화면의 [리뷰 쓰기])
 const $ = id => document.getElementById(id);
 function showStatus(el, kind, text) { el.className = "status " + kind; el.textContent = text; el.hidden = false; }
 
-function formatPhone(v) {
-  const d = String(v).replace(/\D/g, "").slice(0, 11);
-  if (d.length < 4) return d;
-  if (d.length < 8) return d.slice(0, 3) + "-" + d.slice(3);
-  return d.slice(0, 3) + "-" + d.slice(3, d.length - 4) + "-" + d.slice(-4);
-}
-$("phone").addEventListener("input", e => { e.target.value = formatPhone(e.target.value); });
+// 예약번호: 영문 대문자·숫자만 (소문자로 쳐도 대문자로 바꿔요)
+$("code").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); });
 
 function openForm(b) {
   const box = $("formBox"); box.replaceChildren();
@@ -40,7 +35,7 @@ $("findForm").addEventListener("submit", async e => {
   const btn = $("findBtn");
   btn.disabled = true; btn.textContent = "찾는 중…";
   try {
-    const r = await fetch("/api/reviews/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: $("phone").value }) });
+    const r = await fetch("/api/reviews/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("code").value }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok && data.bookings) showBookings(data.bookings);
     else showStatus($("findStatus"), data.all_done ? "ok" : "err", data.error || "예약을 찾지 못했어요.");

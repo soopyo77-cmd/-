@@ -26,12 +26,12 @@
     <h1>리뷰 남기기</h1>
   </div>
 
-  <!-- 1) 휴대폰 번호로 찾기 -->
+  <!-- 1) 예약번호로 찾기 -->
   <section class="step" id="findBox">
     <h2>오늘 시술 어떠셨나요?</h2>
-    <p class="hint">예약할 때 쓴 휴대폰 번호만 넣으면 바로 리뷰를 쓸 수 있어요. (방문 후 7일 안)</p>
+    <p class="hint">예약 확인 문자에 있는 예약번호 8자리만 넣으면 바로 리뷰를 쓸 수 있어요. (방문 후 7일 안)</p>
     <form id="findForm" class="col">
-      <label class="field"><span>휴대폰 번호</span><input id="phone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required></label>
+      <label class="field"><span>예약번호</span><input id="code" class="code-input" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7M3QXA2" required></label>
       <button class="btn" type="submit" id="findBtn">리뷰 쓰러 가기</button>
       <div class="status" id="findStatus" hidden></div>
     </form>

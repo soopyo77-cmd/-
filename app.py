@@ -768,12 +768,12 @@ def review_write_page():
 
 @app.post("/api/reviews/find")
 def api_review_find():
-    """카운터 QR: 휴대폰 번호만 넣으면 최근 7일 안에 다녀간, 아직 리뷰 안 쓴 예약을 찾아요."""
+    """리뷰 쓰기: 예약번호(8자리)만 넣으면 그 예약의 리뷰를 쓸 수 있어요 (방문 후 7일 안, 아직 안 쓴 예약).
+    찾은 뒤엔 리뷰 쓰기에만 쓰는 표(ticket)를 줘요. 이름은 가려서, 휴대폰 번호는 아예 보내지 않아요."""
     data = request.get_json(silent=True) or {}
-    try:
-        phone = normalize_phone(data.get("phone"))
-    except BookingError as e:
-        return jsonify(error=str(e)), 400
+    code = re.sub(r"[^A-Za-z0-9]", "", str(data.get("code") or "")).upper()[:12]
+    if len(code) != 8:
+        return jsonify(error="예약번호 8자리를 넣어 주세요."), 400
     conn = database.connect()
     try:
         who, blocked = lookup_guard(conn)
@@ -782,21 +782,20 @@ def api_review_find():
         if count_events(conn, "review_find", who, 3600) >= FIND_MAX_PER_HOUR:
             return jsonify(error="잠시 후 다시 시도해 주세요."), 429
         add_event(conn, "review_find", who)
-        since = (now_kst().date() - timedelta(days=REVIEW_DAYS)).isoformat()
-        rows = conn.fetchall(
-            "SELECT * FROM bookings WHERE phone = ? AND status = 'booked' AND date >= ? ORDER BY date DESC, start DESC",
-            (phone, since))
-        rows = [b for b in rows if not review_problem(b)]
+        rows = conn.fetchall("SELECT * FROM bookings WHERE code = ? ORDER BY date DESC, start DESC", (code,))
         if not rows:
             add_event(conn, "lookup_fail", who)
-            return jsonify(error=f"최근 {REVIEW_DAYS}일 안에 다녀가신 예약을 찾지 못했어요. 예약할 때 쓴 번호인지 확인해 주세요."), 404
+            return jsonify(error="예약번호를 찾지 못했어요. 예약 확인 문자에 있는 8자리를 다시 확인해 주세요."), 404
         done = {r["booking_id"] for r in conn.fetchall(
             "SELECT booking_id FROM reviews WHERE booking_id IN (%s)" % ",".join("?" * len(rows)), tuple(b["id"] for b in rows))}
         todo = [b for b in rows if b["id"] not in done]
         if not todo:
             return jsonify(error="이미 리뷰를 남겨 주셨어요. 감사합니다!", all_done=True), 409
+        ok = [b for b in todo if not review_problem(b)]
+        if not ok:
+            return jsonify(error=review_problem(todo[0])), 400
         out = []
-        for b in todo:
+        for b in ok:
             info = booking_summary(b)
             out.append({"ticket": review_ticket(b), "date_label": info["date_label"], "menu_name": info["menu_name"],
                         "name": mask_name(b["name"]), "review_points": ai_review.points_for(b["menu"])})
