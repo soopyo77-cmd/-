@@ -59,8 +59,9 @@
     <!-- 전화 예약: 음성 -->
     <section class="step" id="voiceBox">
       <h2>📞 전화 예약 음성 입력</h2>
-      <p class="hint">🎤 버튼을 누르고 말하거나, 통화 내용을 붙여넣으세요. 그다음 [AI 자동 채우기]를 누르면 AI가 예약 내용을 찾아서 확인창을 띄워줘요.</p>
-      <button class="btn" id="micBtn" type="button">🎤 음성으로 채우기</button>
+      <p class="hint">🎤 버튼을 누르고 말하면 아래 칸에 받아 적어요. 다 말했으면 버튼을 한 번 더 누르세요. 그다음 [AI 자동 채우기]를 누르면 AI가 예약 내용을 찾아서 확인창을 띄워줘요.</p>
+      <button class="btn" id="micBtn" type="button" aria-pressed="false">🎤 음성으로 채우기</button>
+      <p class="mic-tip" id="micTip" hidden>눌러서 말하기 종료</p>
       <p class="interim" id="interim" aria-live="polite"></p>
       <label class="field"><span>통화 내용</span>
         <textarea id="callText" maxlength="4000" placeholder="예: 내일 오후 2시 김민지 손님 젤네일, 원장님으로. 번호 010-1234-5678"></textarea>

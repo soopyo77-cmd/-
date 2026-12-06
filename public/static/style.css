@@ -423,3 +423,9 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: live-pulse 1.8s ease-out infinite; }
 .live-dot.off::after { display: none; }
 @keyframes live-pulse { 0% { transform: scale(1); opacity: 0.7; } 80%, 100% { transform: scale(3); opacity: 0; } }
+
+/* 음성으로 채우기: 듣는 동안 버튼이 숨 쉬듯 반짝이고, 아래에 "눌러서 말하기 종료" */
+.btn.listening { animation: mic-breathe 1.4s ease-in-out infinite; }
+@keyframes mic-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--bad) 0%, transparent); } }
+.mic-tip { margin: -6px 0 0; text-align: center; font-size: 0.8rem; color: var(--muted); }
+.mic-tip[hidden] { display: none; }

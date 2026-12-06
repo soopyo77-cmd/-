@@ -58,53 +58,93 @@ $("loginForm").addEventListener("submit", async e => {
 });
 $("logoutBtn").addEventListener("click", async () => { stopWatching(); await api("/api/owner/logout", { method: "POST" }).catch(() => {}); showLogin(); });
 
-// ===== 음성으로 채우기 (아이폰 사파리·갤럭시 크롬: 버튼 한 번에 바로 듣기) =====
+// ===== 음성으로 채우기 (아이폰 사파리·갤럭시 크롬·PC 크롬) =====
+// 버튼을 한 번 누르면 듣기 시작 → 다시 누르면 끝. 휴대폰은 한 문장마다 마이크가 저절로 꺼져서,
+// 손님이 [종료]를 누르기 전까지는 자동으로 다시 켜요. (한 번에 한 문장씩 받아서 같은 말이 두 번 들어가지 않아요)
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-let listening = false;
+let wantListen = false;   // 사장님이 [종료]를 누르기 전까지 true
+let started = 0;          // 듣기 시작한 시각 (너무 오래 켜져 있으면 자동 종료)
+let restarts = 0;         // 연달아 다시 켠 횟수 (마이크 오류로 무한 반복 막기)
+const MAX_LISTEN_MS = 3 * 60 * 1000;
 
-function setListening(on) {
-  listening = on;
-  $("micBtn").textContent = on ? "⏹ 다 말했어요" : "🎤 음성으로 채우기";
-  $("micBtn").classList.toggle("listening", on);
-  if (!on) $("interim").textContent = "";
+function setMic(state) {  // "off" | "starting" | "on"
+  const btn = $("micBtn"), tip = $("micTip");
+  btn.classList.toggle("listening", state !== "off");
+  btn.textContent = state === "on" ? "🎙 듣고 있어요… 말씀하세요" : state === "starting" ? "🎙 마이크 켜는 중…" : "🎤 음성으로 채우기";
+  btn.setAttribute("aria-pressed", String(state !== "off"));
+  tip.hidden = state === "off";
+  if (state === "off") $("interim").textContent = "";
+}
+
+function addText(t) {
+  t = t.trim();
+  if (!t) return;
+  const ta = $("callText");
+  ta.value = (ta.value.trim() ? ta.value.trimEnd() + " " : "") + t;
+  ta.dispatchEvent(new Event("input"));
+}
+
+function stopListening(msg, kind = "err") {
+  wantListen = false;
+  try { rec.abort(); } catch (e) { /* 이미 꺼져 있어요 */ }
+  setMic("off");
+  if (msg) showStatus($("voiceStatus"), kind, msg);
+}
+
+function startOnce() {
+  try { rec.start(); }
+  catch (e) { /* 아직 앞 듣기가 끝나지 않았으면 onend에서 다시 켜요 */ }
 }
 
 if (!Recognition) {
   $("micBtn").disabled = true;
-  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시는 크롬에서 열어 주세요.");
+  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시·PC는 크롬에서 열어 주세요. (카카오톡 안에서 열면 안 돼요) 키보드의 🎤 받아쓰기로 통화 내용 칸에 말해도 돼요.");
 } else {
   rec = new Recognition();
   rec.lang = "ko-KR";
   rec.interimResults = true;  // 말하는 동안 미리보기
-  rec.continuous = true;      // 잠깐 쉬어도 계속 듣기
+  rec.continuous = false;     // 한 문장씩 받고, 끝나면 자동으로 다시 켜요
+  rec.maxAlternatives = 1;
+  rec.onstart = () => { if (wantListen) setMic("on"); };
   rec.onresult = e => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
-      if (r.isFinal) {
-        const ta = $("callText");
-        ta.value = (ta.value ? ta.value.trimEnd() + " " : "") + r[0].transcript.trim();
-      } else interim += r[0].transcript;
+      if (r.isFinal) { addText(r[0].transcript); restarts = 0; }
+      else interim += r[0].transcript;
     }
-    $("interim").textContent = interim;
+    $("interim").textContent = interim ? "“" + interim + "”" : "";
   };
   rec.onerror = e => {
+    if (e.error === "no-speech" || e.error === "aborted") return;  // 조용했을 뿐이에요 → 계속 들어요
     const msg = {
-      "not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
-      "service-not-allowed": "마이크 사용이 막혀 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.",
-      "no-speech": "목소리가 들리지 않았어요. 다시 눌러서 말해 주세요.",
-      "audio-capture": "마이크를 찾지 못했어요.",
-      "network": "인터넷 연결을 확인해 주세요."
-    }[e.error];
-    if (msg) showStatus($("voiceStatus"), "err", msg);
+      "not-allowed": "마이크 사용이 막혀 있어요. 주소창 옆 🔒(또는 aA) → 마이크 → 허용으로 바꾼 뒤 다시 눌러 주세요.",
+      "service-not-allowed": "음성 인식을 쓸 수 없어요. 아이폰은 설정 → 일반 → 키보드 → '받아쓰기 활성화'를 켜 주세요.",
+      "audio-capture": "마이크를 찾지 못했어요. 다른 앱이 마이크를 쓰고 있는지 확인해 주세요.",
+      "network": "음성 인식에 인터넷이 필요해요. 연결을 확인해 주세요.",
+      "language-not-supported": "이 기기에서는 한국어 음성 인식을 쓸 수 없어요."
+    }[e.error] || "음성 인식이 멈췄어요. 다시 눌러 주세요.";
+    stopListening(msg);
   };
-  rec.onend = () => setListening(false);
+  rec.onend = () => {
+    if (!wantListen) { setMic("off"); return; }
+    if (Date.now() - started > MAX_LISTEN_MS) { stopListening("3분이 지나서 듣기를 멈췄어요. 더 말하려면 다시 눌러 주세요.", "info"); return; }
+    if (++restarts > 30) { stopListening("목소리가 계속 들리지 않아서 멈췄어요. 다시 눌러 주세요.", "info"); return; }
+    setTimeout(() => { if (wantListen) startOnce(); }, 150);
+  };
   $("micBtn").addEventListener("click", () => {
-    if (listening) { rec.stop(); return; }
+    if (wantListen) {  // 눌러서 말하기 종료
+      wantListen = false;
+      try { rec.stop(); } catch (e) { /* 이미 꺼져 있어요 */ }  // 마지막 말은 받아 두고 끝내요
+      setMic("off");
+      if ($("callText").value.trim()) showStatus($("voiceStatus"), "ok", "받아 적었어요. 내용을 확인한 뒤 [AI 자동 채우기]나 [전화 예약 입력하기]를 눌러 주세요.");
+      return;
+    }
     $("voiceStatus").hidden = true;
-    try { rec.start(); setListening(true); }
-    catch (err) { setListening(false); }
+    wantListen = true; started = Date.now(); restarts = 0;
+    setMic("starting");
+    startOnce();
   });
 }
 
