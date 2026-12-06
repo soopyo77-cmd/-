@@ -197,7 +197,6 @@ dl.info a { color: inherit; }
 .new-item { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--fg); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; cursor: pointer; animation: pop .35s ease-out; }
 .new-item b { color: var(--accent); font-family: var(--round); font-weight: 800; }
 @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .new-item { animation: none; } }
 
 /* 관리자 달력 (한 달 전체) */
 .cal { display: flex; flex-direction: column; gap: 6px; }
@@ -283,7 +282,6 @@ dialog.drawer { margin: 0; inset: 0 auto 0 0; width: min(80vw, 300px); height: 1
 dialog.drawer::backdrop { background: rgb(0 0 0 / 0.38); }
 dialog.drawer[open] { animation: drawer-in 0.22s ease-out; }
 @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { dialog.drawer[open] { animation: none; } }
 .drawer-inner { padding: max(18px, env(safe-area-inset-top)) 16px 24px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; }
 .drawer-logo { margin: 0; font-family: "Cormorant Garamond", "Times New Roman", serif; font-weight: 500; font-size: 1.6rem; letter-spacing: 0.26em; color: var(--accent); }
@@ -457,6 +455,3 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 @keyframes pop-spring { 0% { opacity: 0; transform: scale(0.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
 @keyframes pop-out { to { opacity: 0; transform: scale(0.92); } }
 @keyframes pop-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .cancel-pop[open], .cp-done:not([hidden]) { animation: pop-fade 0.15s ease-out both; }
-}

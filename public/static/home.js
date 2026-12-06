@@ -65,7 +65,7 @@ fetch("/api/designs", { cache: "no-store" }).then(r => r.ok ? r.json() : null).t
   }, { passive: true });
   showDot();
   // 움직임 줄이기를 켠 휴대폰에선 자동으로 넘기지 않아요
-  if (items.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (items.length < 2) return;  // 동작 줄이기를 켜도 슬라이드는 넘어가요
   const pause = () => { resumeAt = Date.now() + 6000; };  // 손님이 만지면 6초 쉬었다가 다시
   ["pointerdown", "touchstart", "wheel", "focusin"].forEach(ev => track.addEventListener(ev, pause, { passive: true }));
   timer = setInterval(() => {
