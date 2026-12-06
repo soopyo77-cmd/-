@@ -417,3 +417,10 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .rv-photos.design-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-width: none; row-gap: 26px; }
 .design-cap { position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; font-size: 0.74rem; color: var(--muted); text-align: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 새 예약 확인 중: 녹색 점이 살아 있는 것처럼 퍼져 나가요 (연결이 끊기면 빨간 점, 펄스 없음) */
+.live-dot { position: relative; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: live-pulse 1.8s ease-out infinite; }
+.live-dot.off::after { display: none; }
+@keyframes live-pulse { 0% { transform: scale(1); opacity: 0.7; } 80%, 100% { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; display: none; } }
