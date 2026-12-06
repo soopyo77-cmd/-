@@ -209,3 +209,15 @@ body.site { background: radial-gradient(130% 55% at 50% -8%, var(--glow) 0%, tra
 dialog.drawer { background: var(--paper); }
 .drawer-nav a { border-radius: 14px; }
 .drawer-ico { color: var(--gold); }
+
+/* 개인정보처리방침 링크: 다른 글보다 눈에 띄게 (굵게 + 로즈 색) */
+.privacy-link, .site .footer a.privacy-link { color: var(--accent); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.landing-page .footer { margin-top: 28px; }
+
+/* 카메라 켜기 전 안내 창 */
+.cam-pop { text-align: center; }
+.cam-pop .cam-ico { font-size: 2.2rem; line-height: 1; margin: 2px 0 10px; }
+.cam-pop .hint { margin: 0 0 10px; }
+.cam-pop .cam-safe { font-size: 0.8rem; margin-bottom: 18px; }
+/* 리뷰 공개 동의 */
+.rv-agree { font-size: 0.86rem; }

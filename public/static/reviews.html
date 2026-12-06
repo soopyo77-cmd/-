@@ -61,8 +61,19 @@
   </section>
 
   <a class="btn big" href="/book">예약하러 가기</a>
-  <p class="footer"><a href="/privacy">개인정보처리방침</a></p>
+  <p class="footer"><a class="privacy-link" href="/privacy">개인정보처리방침</a></p>
 </div>
+<!-- 카메라 켜기 전 안내 (휴대폰이 묻는 '허용' 창 전에 미리 알려줘요) -->
+<dialog class="cancel-pop cam-pop" id="camPop" aria-labelledby="camPopTitle">
+  <div class="cam-ico" aria-hidden="true">📷</div>
+  <h2 id="camPopTitle">카메라를 사용해요</h2>
+  <p class="hint">가게 리뷰 QR을 읽으려면 휴대폰 카메라가 필요해요. 다음에 뜨는 창에서 <b>허용</b>을 눌러 주세요.</p>
+  <p class="hint cam-safe">카메라 화면은 QR을 읽는 데만 쓰고, 저장하거나 어디로 보내지 않아요.</p>
+  <div class="row-btns">
+    <button type="button" class="btn ghost" id="camNo">다음에</button>
+    <button type="button" class="btn" id="camYes">카메라 켜기</button>
+  </div>
+</dialog>
 <!-- QR 스캔 (휴대폰 카메라) -->
 <dialog class="scan-dialog" id="scanDialog" aria-labelledby="scanTitle">
   <div class="scan-top">

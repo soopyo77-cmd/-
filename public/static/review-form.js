@@ -79,17 +79,26 @@ window.ReviewForm = (() => {
     const pics = window.ReviewPhotos ? ReviewPhotos.picker() : null;
     form.append(label, count);
     if (pics) form.append(pics.el);
-    form.append(note, submit, status);
+    // 리뷰는 누구나 보는 화면에 올라가서, 공개에 동의를 받아요
+    const agreeLab = document.createElement("label"); agreeLab.className = "check rv-agree";
+    const agree = document.createElement("input"); agree.type = "checkbox";
+    const agreeText = document.createElement("span");
+    agreeText.innerHTML = "별점·후기·사진이 <b>리뷰 화면에 공개</b>되는 데 동의해요. 이름은 김*지처럼 가려지고, 번호는 보이지 않아요. ";
+    const pl = document.createElement("a"); pl.href = "/privacy"; pl.target = "_blank"; pl.rel = "noopener"; pl.className = "privacy-link"; pl.textContent = "개인정보처리방침";
+    agreeText.append(pl);
+    agreeLab.append(agree, agreeText);
+    form.append(note, agreeLab, submit, status);
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!rating) { showStatus(status, "err", "별점을 골라 주세요."); return; }
       if (ta.value.trim().length < 5) { showStatus(status, "err", "후기를 5자 이상 써 주세요."); return; }
+      if (!agree.checked) { showStatus(status, "err", "리뷰 공개에 동의해 주세요."); agree.focus(); return; }
       if (pics && pics.busy()) { showStatus(status, "err", "사진을 준비하고 있어요. 잠시 후 다시 눌러 주세요."); return; }
       submit.disabled = true; submit.textContent = "등록하는 중…";
       try {
         const blobs = pics ? pics.blobs() : [];
-        const payload = JSON.stringify({ ...cred, rating, text: ta.value });
+        const payload = JSON.stringify({ ...cred, rating, text: ta.value, agree: true });
         let opts;
         if (blobs.length) {
           // 사진이 있으면 글(data)과 사진(photos)을 같이 보내요

@@ -803,6 +803,8 @@ def api_review_create():
         return jsonify(error=f"후기를 {REVIEW_MIN_TEXT}자 이상 써 주세요."), 400
     if len(text) > REVIEW_MAX_TEXT:
         return jsonify(error=f"후기는 {REVIEW_MAX_TEXT}자까지 쓸 수 있어요."), 400
+    if not data.get("agree"):
+        return jsonify(error="리뷰 공개에 동의해 주세요."), 400
     files = [f for f in files if f and f.filename is not None][: photos.MAX_PHOTOS + 1]
     if len(files) > photos.MAX_PHOTOS:
         return jsonify(error=f"사진은 {photos.MAX_PHOTOS}장까지 올릴 수 있어요."), 400

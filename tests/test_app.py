@@ -738,10 +738,10 @@ def test_customer_can_review_after_visit(client):
     b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
     assert b["status"] == "done" and b["can_review"] is True and b["review"] is None
 
-    r = client.post("/api/reviews", json={"token": token, "rating": 5, "text": "  너무 예뻐요!\n\n\n\n또 올게요  "})
+    r = client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "  너무 예뻐요!\n\n\n\n또 올게요  "})
     assert r.status_code == 200
     assert r.get_json()["review"]["text"] == "너무 예뻐요!\n\n또 올게요"
-    assert client.post("/api/reviews", json={"token": token, "rating": 4, "text": "한 번 더 써요"}).status_code == 409
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 4, "text": "한 번 더 써요"}).status_code == 409
 
     data = client.get("/api/reviews").get_json()
     assert data["count"] == 1 and data["average"] == 5.0 and data["more"] is False
@@ -760,15 +760,15 @@ def test_review_needs_finished_visit_and_valid_input(client):
     am = client.app_module
     r = client.post("/api/bookings", json=booking(am))
     future_token = r.get_json()["booking"]["my_url"].split("/")[-1]
-    r = client.post("/api/reviews", json={"token": future_token, "rating": 5, "text": "미리 써 볼게요"})
+    r = client.post("/api/reviews", json={"agree": True, "token": future_token, "rating": 5, "text": "미리 써 볼게요"})
     assert r.status_code == 400 and "시술을 받은 뒤" in r.get_json()["error"]
 
     token = past_booking(am)
-    assert client.post("/api/reviews", json={"token": token, "rating": 0, "text": "별점 없음"}).status_code == 400
-    assert client.post("/api/reviews", json={"token": token, "rating": 6, "text": "별점 너무 큼"}).status_code == 400
-    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "짧음"}).status_code == 400
-    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "가" * 501}).status_code == 400
-    assert client.post("/api/reviews", json={"token": "wrong_token_value", "rating": 5, "text": "없는 예약이에요"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 0, "text": "별점 없음"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 6, "text": "별점 너무 큼"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "짧음"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "가" * 501}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": "wrong_token_value", "rating": 5, "text": "없는 예약이에요"}).status_code == 400
     assert client.get("/api/reviews").get_json()["count"] == 0
 
 
@@ -780,14 +780,14 @@ def test_canceled_booking_cannot_be_reviewed(client):
     conn.execute("UPDATE bookings SET status = 'canceled' WHERE token = ?", (token,))
     conn.close()
     assert client.get(f"/api/my/{token}").get_json()["bookings"][0]["can_review"] is False
-    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "취소했는데 써요"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "취소했는데 써요"}).status_code == 400
 
 
 def test_owner_can_hide_and_delete_reviews(client):
     am = client.app_module
     client.get("/api/config")
     token = past_booking(am)
-    client.post("/api/reviews", json={"token": token, "rating": 2, "text": "별로였어요 그냥"})
+    client.post("/api/reviews", json={"agree": True, "token": token, "rating": 2, "text": "별로였어요 그냥"})
     assert client.get("/api/owner/reviews").status_code == 401
     login(client)
     rid = client.get("/api/owner/reviews").get_json()["reviews"][0]["id"]
@@ -808,7 +808,7 @@ def test_reviews_page_and_paging(client):
     assert client.get("/reviews").status_code == 200
     client.get("/api/config")
     for i in range(am.REVIEW_PAGE + 2):
-        client.post("/api/reviews", json={"token": past_booking(am, token=f"tok_paging_{i:04d}xx"), "rating": 4, "text": f"리뷰 번호 {i}"})
+        client.post("/api/reviews", json={"agree": True, "token": past_booking(am, token=f"tok_paging_{i:04d}xx"), "rating": 4, "text": f"리뷰 번호 {i}"})
         am_conn = am.database.connect(); am_conn.execute("DELETE FROM rate_events"); am_conn.close()
     first = client.get("/api/reviews").get_json()
     assert first["count"] == am.REVIEW_PAGE + 2 and len(first["reviews"]) == am.REVIEW_PAGE and first["more"] is True
@@ -821,7 +821,7 @@ def test_review_stays_after_booking_is_purged(client):
     am = client.app_module
     client.get("/api/config")
     token = past_booking(am)
-    client.post("/api/reviews", json={"token": token, "rating": 5, "text": "오래 남는 리뷰"})
+    client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "오래 남는 리뷰"})
     conn = am.database.connect()
     conn.execute("DELETE FROM bookings")
     conn.close()
@@ -835,9 +835,9 @@ def test_review_only_within_7_days(client):
     ok = past_booking(am, token="tok_seven_days_ago_1", days_ago=7)
     b = client.get(f"/api/my/{old}").get_json()["bookings"][0]
     assert b["can_review"] is False and "7일" in b["review_note"]
-    r = client.post("/api/reviews", json={"token": old, "rating": 5, "text": "늦게 쓰는 리뷰"})
+    r = client.post("/api/reviews", json={"agree": True, "token": old, "rating": 5, "text": "늦게 쓰는 리뷰"})
     assert r.status_code == 400 and "7일" in r.get_json()["error"]
-    assert client.post("/api/reviews", json={"token": ok, "rating": 5, "text": "딱 7일째 리뷰"}).status_code == 200
+    assert client.post("/api/reviews", json={"agree": True, "token": ok, "rating": 5, "text": "딱 7일째 리뷰"}).status_code == 200
 
 
 def test_review_allowed_once_treatment_started(client, monkeypatch):
@@ -849,8 +849,8 @@ def test_review_allowed_once_treatment_started(client, monkeypatch):
     monkeypatch.setattr(am, "now_kst", lambda: now)
     started = past_booking(am, token="tok_started_today_1", days_ago=0, start=14 * 60, end=15 * 60)
     later = past_booking(am, token="tok_later_today_01", days_ago=0, start=16 * 60, end=17 * 60)
-    assert client.post("/api/reviews", json={"token": started, "rating": 5, "text": "방금 끝났어요"}).status_code == 200
-    r = client.post("/api/reviews", json={"token": later, "rating": 5, "text": "아직 시작 전"})
+    assert client.post("/api/reviews", json={"agree": True, "token": started, "rating": 5, "text": "방금 끝났어요"}).status_code == 200
+    r = client.post("/api/reviews", json={"agree": True, "token": later, "rating": 5, "text": "아직 시작 전"})
     assert r.status_code == 400 and "시술을 받은 뒤" in r.get_json()["error"]
 
 
@@ -873,8 +873,8 @@ def test_review_with_booking_code_only(client):
 
     # 표를 고치면 안 돼요
     bad = ticket[:-1] + ("0" if ticket[-1] != "0" else "1")
-    assert client.post("/api/reviews", json={"ticket": bad, "rating": 5, "text": "가짜 표로 쓰기"}).status_code == 400
-    assert client.post("/api/reviews", json={"ticket": ticket, "rating": 5, "text": "번호만 넣고 썼어요"}).status_code == 200
+    assert client.post("/api/reviews", json={"agree": True, "ticket": bad, "rating": 5, "text": "가짜 표로 쓰기"}).status_code == 400
+    assert client.post("/api/reviews", json={"agree": True, "ticket": ticket, "rating": 5, "text": "번호만 넣고 썼어요"}).status_code == 200
     # 표로는 리뷰를 지울 수 없어요 (지우기는 손님 확인 링크로만)
     assert client.post("/api/reviews/delete", json={"ticket": ticket}).status_code == 400
     assert client.get("/api/reviews").get_json()["count"] == 1
@@ -958,7 +958,7 @@ def test_review_draft_after_review_is_refused(client):
     am = client.app_module
     client.get("/api/config")
     token = past_booking(am)
-    client.post("/api/reviews", json={"token": token, "rating": 5, "text": "이미 쓴 리뷰예요"})
+    client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "이미 쓴 리뷰예요"})
     assert client.post("/api/reviews/draft", json={"token": token, "rating": 5, "likes": ["친절해요"]}).status_code == 409
 
 
@@ -993,7 +993,7 @@ def jpeg_with_gps(size=(2400, 1600)):
 def post_review_with_photos(client, token, files, text="사진이랑 같이 남겨요"):
     import io
     import json as _json
-    data = {"data": _json.dumps({"token": token, "rating": 5, "text": text}),
+    data = {"data": _json.dumps({"token": token, "rating": 5, "text": text, "agree": True}),
             "photos": [(io.BytesIO(b), f"p{i}.jpg") for i, b in enumerate(files)]}
     return client.post("/api/reviews", data=data, content_type="multipart/form-data")
 
@@ -1037,7 +1037,7 @@ def test_review_photo_rules(client):
     r = post_review_with_photos(client, token, [b"x" * (7 * 1024 * 1024)])
     assert r.status_code == 413
     # 글만 있는 리뷰도 그대로 돼요
-    r = client.post("/api/reviews", json={"token": token, "rating": 5, "text": "사진 없이 써요"})
+    r = client.post("/api/reviews", json={"agree": True, "token": token, "rating": 5, "text": "사진 없이 써요"})
     assert r.status_code == 200 and r.get_json()["review"]["photos"] == []
 
 
@@ -1365,3 +1365,12 @@ def test_waitlist_limit_per_phone(client):
             db.close()
         r = client.post("/api/waitlist", json={"menu": "gel_one", "date": d, "start": 840, "name": "대기", "phone": "010-7777-8888", "agree": True})
         assert r.status_code == (201 if i < 3 else 400), r.get_json()
+
+
+def test_review_needs_public_agreement(client):
+    am = client.app_module
+    client.get("/api/config")  # 장부(표)를 먼저 만들어요
+    token = past_booking(am)
+    r = client.post("/api/reviews", json={"token": token, "rating": 5, "text": "동의 안 하고 써요"})
+    assert r.status_code == 400 and "동의" in r.get_json()["error"]
+    assert client.post("/api/reviews", json={"token": token, "rating": 5, "text": "동의 하고 써요", "agree": True}).status_code == 200

@@ -115,7 +115,18 @@
     } catch (err) { msg.textContent = "사진을 읽지 못했어요. 다시 찍어 주세요."; }
   });
 
-  $("scanBtn").addEventListener("click", start);
+  // 카메라를 처음 쓸 때는 먼저 이유를 알려주고, 손님이 [카메라 켜기]를 누르면 켜요
+  async function cameraAllowed() {
+    try { return (await navigator.permissions.query({ name: "camera" })).state === "granted"; }
+    catch (e) { return false; }  // 물어볼 수 없는 브라우저는 안내를 보여줘요
+  }
+  const camPop = $("camPop");
+  $("scanBtn").addEventListener("click", async () => {
+    if (await cameraAllowed()) { start(); return; }
+    camPop.showModal();
+  });
+  $("camNo").addEventListener("click", () => camPop.close());
+  $("camYes").addEventListener("click", () => { camPop.close(); setTimeout(start, 200); });
   $("scanClose").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", stop);
   window.addEventListener("pagehide", stop);
