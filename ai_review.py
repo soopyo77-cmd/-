@@ -21,6 +21,29 @@ BY_KIND = {
 }
 AGAIN = "또 올게요"
 
+# 문장을 자연스럽게 잇기 위한 모양: ~고 (이어서) / ~서 (뒤에 '또 올게요'가 올 때) / 문장 끝 (없으면 버튼 글자 그대로)
+FORMS = {
+    "색감이 예뻐요": ("색감이 예쁘고", "색감이 예뻐서"),
+    "디자인이 마음에 들어요": ("디자인이 마음에 들고", "디자인이 마음에 들어서"),
+    "손이 예뻐 보여요": ("손이 예뻐 보이고", "손이 예뻐 보여서"),
+    "마감이 깔끔해요": ("마감이 깔끔하고", "마감이 깔끔해서"),
+    "손발이 매끈해졌어요": ("손발이 매끈해지고", "손발이 매끈해져서"),
+    "시원하고 편했어요": ("시원하고 편했고", "시원하고 편해서"),
+    "자연스러워요": ("자연스럽고", "자연스러워서"),
+    "컬이 예뻐요": ("컬이 예쁘고", "컬이 예뻐서"),
+    "눈이 편했어요": ("눈도 편했고", "눈도 편해서", "눈도 편했어요"),
+    "인상이 또렷해졌어요": ("인상이 또렷해지고", "인상이 또렷해져서"),
+    "아프지 않았어요": ("아프지 않았고", "아프지 않아서"),
+    "깔끔하게 정리됐어요": ("깔끔하게 정리되고", "깔끔하게 정리돼서"),
+    "피부 자극이 적었어요": ("피부 자극도 적었고", "피부 자극도 적어서", "피부 자극도 적었어요"),
+    "친절해요": ("친절하시고", "친절하셔서", "친절하셨어요"),
+    "꼼꼼해요": ("꼼꼼하시고", "꼼꼼하셔서", "꼼꼼하셨어요"),
+    "상담을 잘해 주셨어요": ("상담도 잘해 주시고", "상담도 잘해 주셔서", "상담도 잘해 주셨어요"),
+    "매장이 깨끗해요": ("매장도 깨끗하고", "매장도 깨끗해서", "매장도 깨끗했어요"),
+    "시간 약속을 잘 지켜요": ("시간 약속도 잘 지켜 주시고", "시간 약속도 잘 지켜 주셔서", "시간 약속도 잘 지켜 주셨어요"),
+    "가격이 합리적이에요": ("가격도 합리적이고", "가격도 합리적이라서", "가격도 합리적이었어요"),
+}
+
 
 def kind_of(menu_id):
     cat = menu_of(menu_id)["cat"]
@@ -53,26 +76,42 @@ def clean_input(menu_id, rating, likes, note):
     return rating, likes, note
 
 
+def chain(items, again):
+    """['색감이 예뻐요', '친절해요'] → '색감이 예쁘고 친절해요.' (again이면 '... 친절하셔서 다음에도 또 올게요!')"""
+    if not items:
+        return "만족스러워서 다음에도 또 올게요!" if again else ""
+    head = " ".join(FORMS[p][0] for p in items[:-1])
+    last = items[-1]
+    end = FORMS[last][2] if len(FORMS[last]) > 2 else last
+    tail = f"{FORMS[last][1]} 다음에도 또 올게요!" if again else end + "."
+    return f"{head} {tail}".strip()
+
+
 def template(menu_name, rating, likes, note):
-    """AI 없이 만드는 기본 문장."""
-    parts = [f"{menu_name} 받았어요."]
-    body = [p for p in likes if p != AGAIN]
-    if body:
-        parts.append(" ".join(p + ("." if not p.endswith(".") else "") for p in body))
+    """AI 없이 만드는 기본 문장: 고른 점을 이어서 1~2문장으로."""
+    again = AGAIN in likes
+    shop = [p for p in likes if p in COMMON]
+    work = [p for p in likes if p != AGAIN and p not in shop]
+    if work and shop and len(work) + len(shop) >= 3:
+        # 시술이 좋았던 점 한 문장 + 가게·선생님이 좋았던 점 한 문장
+        sentences = [f"{menu_name} 받았는데 {chain(work, False)}", chain(shop, again)]
+    elif work or shop or again:
+        sentences = [f"{menu_name} 받았는데 {chain(work + shop, again)}"]
+    else:
+        sentences = [f"{menu_name} 받았어요."]
     if note:
-        parts.append(note if note.endswith((".", "!", "?", "요")) else note + ".")
-    if AGAIN in likes:
-        parts.append("다음에도 또 올게요!")
-    elif rating >= 4 and body:
-        parts.append("만족스러웠어요.")
-    return " ".join(parts)
+        sentences.append(note if note.endswith((".", "!", "?", "요")) else note + ".")
+    return " ".join(sentences)
 
 
 SYSTEM = """너는 네일·속눈썹·왁싱 가게 손님이 리뷰를 쓰도록 도와주는 도우미야.
 손님이 고른 별점, 좋았던 점, 손님이 직접 쓴 한마디만 가지고 손님 본인이 쓴 것처럼 짧은 리뷰를 써.
 
 규칙
-- 1~3문장, 40~150자, 존댓말(해요체), 1인칭. 자연스럽고 담백하게.
+- 손님이 고른 좋았던 점을 하나도 빠뜨리지 말고, 따로따로 나열하지 말고 자연스럽게 이어서 1~2문장(30~120자)으로 써.
+  예: 고른 점이 '색감이 예뻐요, 마감이 깔끔해요, 친절해요, 또 올게요'면
+  → "색감이 너무 예쁘고 마감도 깔끔했어요. 선생님도 친절하셔서 다음에 또 올게요!"
+- 존댓말(해요체), 1인칭. 자연스럽고 담백하게. 손님 한마디가 있으면 그 내용도 문장 안에 녹여.
 - 주어진 내용만 써. 선생님 이름, 가격, 시간, 유지 기간처럼 주어지지 않은 사실은 절대 지어내지 마.
 - '인생샵', '강추', '최고 of 최고' 같은 과장·광고 문구는 손님 한마디에 없으면 쓰지 마. 이모지는 쓰지 않아.
 - 별점이 3점 이하이면 칭찬을 부풀리지 말고 차분하게 써. 손님 한마디에 아쉬운 점이 있으면 정중하게 담아.

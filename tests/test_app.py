@@ -889,7 +889,7 @@ def test_review_draft_without_ai_key_uses_basic_sentence(client):
                                                  "likes": ["색감이 예뻐요", "친절해요", "또 올게요", "<script>지어낸 항목"]})
     data = r.get_json()
     assert r.status_code == 200 and data["by"] == "basic"
-    assert data["text"] == "젤네일 원컬러 받았어요. 색감이 예뻐요. 친절해요. 다음에도 또 올게요!"
+    assert data["text"] == "젤네일 원컬러 받았는데 색감이 예쁘고 친절하셔서 다음에도 또 올게요!"
     # 초안은 저장되지 않아요
     assert client.get("/api/reviews").get_json()["count"] == 0
     assert client.post("/api/reviews/draft", json={"token": token, "rating": 0, "likes": ["친절해요"]}).status_code == 400
@@ -917,7 +917,7 @@ def test_review_draft_with_ai(client, monkeypatch):
         raise am.ai_fill.AiError("AI 서버 문제")
     monkeypatch.setattr(am.ai_review, "ask", broken)
     r = client.post("/api/reviews/draft", json={"token": token, "rating": 3, "likes": ["매장이 깨끗해요"]})
-    assert r.get_json()["by"] == "basic" and "매장이 깨끗해요" in r.get_json()["text"]
+    assert r.get_json() == {"by": "basic", "text": "젤네일 원컬러 받았는데 매장도 깨끗했어요."}
 
 
 def test_review_draft_after_review_is_refused(client):
@@ -926,3 +926,18 @@ def test_review_draft_after_review_is_refused(client):
     token = past_booking(am)
     client.post("/api/reviews", json={"token": token, "rating": 5, "text": "이미 쓴 리뷰예요"})
     assert client.post("/api/reviews/draft", json={"token": token, "rating": 5, "likes": ["친절해요"]}).status_code == 409
+
+
+def test_basic_review_sentence_joins_points_naturally():
+    import ai_review
+    t = ai_review.template
+    assert t("이달의 아트 5.9", 5, ["디자인이 마음에 들어요", "마감이 깔끔해요", "친절해요", "또 올게요"], "") == \
+        "이달의 아트 5.9 받았는데 디자인이 마음에 들고 마감이 깔끔해요. 친절하셔서 다음에도 또 올게요!"
+    assert t("속눈썹 연장 (PP래쉬)", 5, ["자연스러워요", "눈이 편했어요"], "") == \
+        "속눈썹 연장 (PP래쉬) 받았는데 자연스럽고 눈도 편했어요."
+    assert t("페이스 왁싱", 4, ["또 올게요"], "") == "페이스 왁싱 받았는데 만족스러워서 다음에도 또 올게요!"
+    assert t("손케어", 3, [], "조금 기다렸어요") == "손케어 받았어요. 조금 기다렸어요"
+    # 모든 버튼에 이어 쓰는 모양이 있어야 해요
+    for kind in ai_review.BY_KIND.values():
+        for p in kind + ai_review.COMMON:
+            assert p in ai_review.FORMS, p
