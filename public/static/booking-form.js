@@ -49,6 +49,7 @@ const BookingForm = (() => {
   // 시술+선생님별로 14일치 빈 시간을 한 번에 받아서 기억해둬요 → 날짜를 누르면 바로 보여요
   const cache = {};          // "시술|선생님" → { days: {날짜: [시간들]}, at: 받은 시각 }
   let loading = false;
+  let lastShownKey = "";
   const inflight = {};       // 지금 서버에 물어보는 중인 것
   const FRESH_MS = 60 * 1000; // 1분 지나면 새로 받아요
 
@@ -147,12 +148,15 @@ const BookingForm = (() => {
     $("pickDate").textContent = pick.date ? dayOf(pick.date).label : "";
 
     const tg = $("timeGrid"); tg.innerHTML = "";
+    const shownKey = [pick.menu, pick.designer, pick.date, loading].join("|");  // 날짜·시술이 바뀔 때만 시간 칸이 톡톡 나타나요
+    tg.classList.toggle("fresh", shownKey !== lastShownKey); lastShownKey = shownKey;
     if (!pick.menu || !pick.designer || !pick.date) {
       $("timeHint").textContent = wantStart !== null && pick.date
         ? `시술을 고르면 선택하신 ${timeLabel(wantStart)}이 바로 선택돼요.`
         : "시술과 날짜를 먼저 골라 주세요.";
     } else if (loading && !times.length) {
       $("timeHint").textContent = "예약 가능한 시간을 불러오는 중이에요…";
+      for (let i = 0; i < 8; i++) { const s = document.createElement("span"); s.className = "skeleton"; s.setAttribute("aria-hidden", "true"); tg.append(s); }  // 반짝이는 자리표시
     } else {
       for (const t of times) {
         const b = document.createElement("button");
