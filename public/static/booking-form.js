@@ -151,7 +151,7 @@ const BookingForm = (() => {
     const shownKey = [pick.menu, pick.designer, pick.date, loading].join("|");  // 날짜·시술이 바뀔 때만 시간 칸이 톡톡 나타나요
     tg.classList.toggle("fresh", shownKey !== lastShownKey); lastShownKey = shownKey;
     if (pick.date && lastDate && pick.date !== lastDate) {  // 다른 날을 고르면 시간 칸이 그 방향으로 밀려 들어와요
-      tg.classList.remove("slide-next", "slide-prev"); void tg.offsetWidth; tg.classList.add(pick.date > lastDate ? "slide-next" : "slide-prev");
+      tg.classList.remove("slide-next", "slide-prev"); void tg.offsetWidth; tg.classList.add(pick.date > lastDate ? "slide-next" : "slide-prev");  // 아주 짧고 작게
     }
     if (pick.date) lastDate = pick.date;
     if (!pick.menu || !pick.designer || !pick.date) {

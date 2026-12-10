@@ -24,7 +24,7 @@
     const target = parseInt(m[0].replace(/,/g, ""), 10);
     if (!isFinite(target) || target === 0 || el.dataset.shown === text) return;
     const comma = m[0].includes(","), pre = text.slice(0, m.index), post = text.slice(m.index + m[0].length);
-    const t0 = performance.now(), dur = 700;
+    const t0 = performance.now(), dur = 450;
     busy.add(el);
     (function step(now) {
       const p = Math.min(1, (now - t0) / dur), eased = 1 - Math.pow(1 - p, 3);

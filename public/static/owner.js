@@ -425,7 +425,7 @@ function renderLedger() {
   const [yy, mm, dd] = ownerDate.split("-").map(Number);
   const W = ["일", "월", "화", "수", "목", "금", "토"][new Date(yy, mm - 1, dd).getDay()];
   $("ledgerTitle").textContent = (day ? day.label : `${mm}월 ${dd}일(${W})`) + " 예약";
-  if (lastLedgerDate && ownerDate !== lastLedgerDate) slideIn([$("ledgerTitle"), $("stats"), $("ledger")], ownerDate > lastLedgerDate ? "next" : "prev");
+  if (lastLedgerDate && ownerDate !== lastLedgerDate) slideIn([$("ledger")], ownerDate > lastLedgerDate ? "next" : "prev");
   lastLedgerDate = ownerDate;
 
   renderCalendar();

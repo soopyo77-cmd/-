@@ -57,7 +57,7 @@ body.site { background: var(--bg); }
 .site .opt, .site .day, .site .time, .site .chip {
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   border-color: color-mix(in srgb, var(--line) 80%, transparent);
-  transition: transform 0.35s var(--spring), background-color 0.2s, border-color 0.2s, box-shadow 0.25s, color 0.2s;
+  transition: transform 0.35s var(--ease-out), background-color 0.2s, border-color 0.2s, box-shadow 0.25s, color 0.2s;
 }
 .site .opt {  }
 .site .time {  }
@@ -71,7 +71,7 @@ body.site { background: var(--bg); }
 .site .field input:focus, .site .field textarea:focus, .site .field select:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* ----- 버튼: 주 버튼은 단색 보라, 누르면 쏙 ----- */
-.site .btn {  transition: transform 0.3s var(--spring), box-shadow 0.25s, filter 0.2s; }
+.site .btn {  transition: transform 0.3s var(--ease-out), box-shadow 0.25s, filter 0.2s; }
 .site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):not(.small) {
   background: var(--accent); border-color: var(--accent); color: #fff;
   box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 85%, transparent);
@@ -82,9 +82,9 @@ body.site { background: var(--bg); }
 @media (hover: hover) {
   .site .btn:not(:disabled):hover { transform: translateY(-1px); }
   .site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):not(.small):not(:disabled):hover { filter: brightness(1.06); box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
-  .site .opt:not(:disabled):hover, .site .day:not(:disabled):hover, .site .time:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--shadow-1); }
+  .site .opt:not(:disabled):hover, .site .day:not(:disabled):hover, .site .time:not(:disabled):hover { box-shadow: var(--shadow-1); }
   .site .bk-card, .site .card, .owner-page .stat, .row-link, .site .branch { transition: transform 0.35s var(--ease-out), box-shadow 0.35s; }
-  .site .bk-card:hover, .site .card:hover, .owner-page .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+  .site .bk-card:hover, .site .card:hover, .owner-page .stat:hover { box-shadow: var(--shadow-2); }
 }
 .bottom-cta { background: none; }
 .bottom-cta .btn::after { content: none; }   /* 반짝 지나가는 빛 없음 */
@@ -94,18 +94,18 @@ body.site { background: var(--bg); }
 .site .step .row-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border-top: 0; padding-top: 4px; }
 .site .step .row-link { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 96px; padding: 14px;
   border: 1px solid var(--glass-line);  background: color-mix(in srgb, var(--paper) 75%, transparent); box-shadow: var(--shadow-1);
-  font-size: 0.92rem; line-height: 1.35; position: relative; transition: transform 0.35s var(--spring), box-shadow 0.3s; }
+  font-size: 0.92rem; line-height: 1.35; position: relative; transition: transform 0.35s var(--ease-out), box-shadow 0.3s; }
 .site .step .row-link:last-child { border-bottom: 1px solid var(--glass-line); }
 .site .step .row-link::after { position: absolute; top: 14px; right: 14px; margin: 0; content: ""; width: 18px; height: 18px;
   border: 0; border-radius: 0; background: var(--accent);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
-  transition: transform 0.35s var(--spring); }   /* 링크(체인) 표시 — 누르면 살짝 기울어요 */
-.site .step .row-link:active::after { transform: rotate(-20deg) scale(1.15); }
-@media (hover: hover) { .site .step .row-link:hover::after { transform: rotate(-20deg) scale(1.15); } }
+  transition: transform 0.35s var(--ease-out); }   /* 링크(체인) 표시 — 누르면 살짝 기울어요 */
+.site .step .row-link:active::after { transform: rotate(-10deg); }
+@media (hover: hover) { .site .step .row-link:hover::after { transform: rotate(-10deg); } }
 .site .step .row-link img, .site .step .row-link .rl-ico { width: 30px; height: 30px; }
 .site .step .row-link .rl-ico { display: grid; place-items: center;  background: var(--grad); color: #fff; font-size: 0.95rem; }
 .site .step .row-link:active { transform: scale(0.97); background: var(--accent-soft); }
-@media (hover: hover) { .site .step .row-link:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); } }
+@media (hover: hover) { .site .step .row-link:hover { box-shadow: var(--shadow-2); } }
 
 /* ----- 상태 알약 ----- */
 .site .tag, .bk-status {  padding: 2px 10px; }
@@ -116,7 +116,7 @@ body.site { background: var(--bg); }
 .wk-bar {  background: color-mix(in srgb, var(--accent-bar) 90%, transparent); }
 .wk-col.on .wk-bar { background: var(--accent); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
 .side-nav, dialog.drawer { background: #17161d; }
-.drawer-nav a { transition: background-color 0.2s, color 0.2s, transform 0.3s var(--spring); }
+.drawer-nav a { transition: background-color 0.2s, color 0.2s, transform 0.3s var(--ease-out); }
 .drawer-nav a:active { transform: scale(0.97); }
 .drawer-nav a[aria-current="page"] { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
 .drawer-nav a[aria-current="page"]::before { background: var(--grad); }
@@ -129,16 +129,16 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
 
 /* 1) 화면 넘김(View Transitions): 새 화면이 살짝 떠오르며 흐릿함이 걷혀요 */
 ::view-transition-old(root) { animation: none; }
-::view-transition-new(root) { animation: vt-in2 0.5s var(--ease-out) both; }
+::view-transition-new(root) { animation: vt-in2 0.32s ease-out both; }
 @keyframes vt-out2 { to { opacity: 0; transform: scale(0.985); filter: blur(4px); } }
-@keyframes vt-in2 { from { opacity: 0; transform: translateY(14px); } }
+@keyframes vt-in2 { from { opacity: 0; transform: translateY(6px); } }
 /* 아래 '예약하기' 버튼은 화면이 바뀌어도 자연스럽게 이어져요 */
 .bottom-cta .btn { view-transition-name: main-cta; }
 ::view-transition-group(main-cta) { animation-duration: 0.45s; animation-timing-function: var(--ease-out); }
 
 /* 2) 처음 들어올 때: 카드가 차례대로 떠올라요 */
-@keyframes rise { from { transform: translateY(12px); } }
-.site .wrap > *:not(.page-head):not(dialog) { animation: rise 0.7s var(--ease-out) both; }
+@keyframes rise { from { transform: translateY(6px); } }
+.site .wrap > *:not(.page-head):not(dialog) { animation: rise 0.45s ease-out both; }
 .site .wrap > :nth-child(2) { animation-delay: 0.05s; }
 .site .wrap > :nth-child(3) { animation-delay: 0.1s; }
 .site .wrap > :nth-child(4) { animation-delay: 0.15s; }
@@ -150,16 +150,16 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
   .site .step .grid > *, .site .bk-card, .site .card, .site .rv-card {
     animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
   }
-  @keyframes reveal { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+  @keyframes reveal { from { opacity: 0.4; transform: translateY(8px); } }
 }
 
 /* 4) 새로 그려지는 칸(시간·막대)은 하나씩 톡톡 나타나요 */
-.site .times.fresh > .time { animation: chip-in 0.45s var(--ease-out) both; }
-@keyframes chip-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+.site .times.fresh > .time { animation: chip-in 0.25s ease-out both; }
+@keyframes chip-in { from { opacity: 0.5; } }
 @supports (animation-delay: calc(sibling-index() * 1ms)) {
-  .site .times.fresh > .time { animation-delay: calc(min(sibling-index(), 16) * 18ms); }
+  .site .times.fresh > .time { animation-delay: 0s; }
 }
-.wk-bar { transition: height 0.7s var(--spring), background 0.2s; }
+.wk-bar { transition: height 0.7s var(--ease-out), background 0.2s; }
 
 
 /* 5) 불러오는 동안: 반짝이는 뼈대(스켈레톤) */
@@ -202,13 +202,13 @@ dialog[open]::backdrop { animation: pop-fade 0.35s ease-out both; }
 
 /* 7) 화면 넘김 방향: 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 (vt.js가 방향을 알려줘요) */
 html:active-view-transition-type(forward)::view-transition-old(root) { animation: none; }
-html:active-view-transition-type(forward)::view-transition-new(root) { animation: vt-push-in 0.5s var(--ease-out) both; }
+html:active-view-transition-type(forward)::view-transition-new(root) { animation: vt-push-in 0.32s ease-out both; }
 html:active-view-transition-type(back)::view-transition-old(root) { animation: none; }
-html:active-view-transition-type(back)::view-transition-new(root) { animation: vt-pop-in 0.5s var(--ease-out) both; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation: vt-pop-in 0.32s ease-out both; }
 @keyframes vt-push-out { to { opacity: 0; transform: translateX(-6%); filter: blur(3px); } }
-@keyframes vt-push-in { from { opacity: 0; transform: translateX(6%); } }
+@keyframes vt-push-in { from { opacity: 0; transform: translateX(12px); } }
 @keyframes vt-pop-out { to { opacity: 0; transform: translateX(6%); filter: blur(3px); } }
-@keyframes vt-pop-in { from { opacity: 0; transform: translateX(-6%); } }
+@keyframes vt-pop-in { from { opacity: 0; transform: translateX(-12px); } }
 
 /* 8) 페이지 제목은 화면이 바뀌어도 같은 자리에서 모양만 바뀌어요 (공유 요소 전환) */
 .page-head h1 { view-transition-name: page-title; }
@@ -224,12 +224,12 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: v
   @keyframes bar-lift { to { box-shadow: 0 6px 18px -12px rgb(20 10 50 / 0.35); background: color-mix(in srgb, var(--paper) 90%, transparent); } }
   /* 첫 화면 로고: 내리면 살짝 작아지며 흐려져요 (패럴랙스) */
   .home-hero .hh-mark, .home-hero .logo-sub, .home-hero .logo-line { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 320px; }
-  @keyframes hero-out { to { opacity: 0.15; transform: translateY(40px) scale(0.92); } }
+  @keyframes hero-out { to { opacity: 0.6; transform: translateY(12px); } }
 }
 
 /* 10) 로고 글자가 왼쪽부터 닦이듯 나타나요 (클립 리빌) */
 .hh-mark, .logo { animation: wipe 0.9s var(--ease-out) 0.1s both; }
-@keyframes wipe { from { clip-path: inset(0 100% 0 0); opacity: 0.2; } to { clip-path: inset(0 0 0 0); } }
+@keyframes wipe { from { opacity: 0.3; } }
 .logo-line { animation: line-grow 0.6s var(--ease-out) 0.55s both; transform-origin: 50% 50%; }
 @keyframes line-grow { from { transform: scaleX(0); } }
 .home-hero .hh-mark, .home-hero .logo-sub, .home-hero .logo-line { animation-timeline: auto; }
@@ -248,7 +248,7 @@ details::details-content { height: 0; overflow: clip; transition: height 0.35s v
 details[open]::details-content { height: auto; }
 
 /* 13) 누르는 순간 반응: 카드·타일·칸이 눌리듯 들어가요 */
-.site .opt:not(:disabled):active, .site .day:not(:disabled):active, .site .time:not(:disabled):active, .site .bk-card:active, .site .branch:active { transform: scale(0.97); }
+.site .opt:not(:disabled):active, .site .day:not(:disabled):active, .site .time:not(:disabled):active, .site .bk-card:active, .site .branch:active { transform: scale(0.99); }
 
 /* 14) 글자 링크: 마우스를 올리면 밑줄이 왼쪽에서 그어져요 */
 @media (hover: hover) {
@@ -262,16 +262,16 @@ details[open]::details-content { height: auto; }
 
 /* 16) 달력·장부·시간 칸: 다음 날(다음 달)은 오른쪽에서, 이전은 왼쪽에서 밀려 들어와요 */
 body.site { overflow-x: clip; }
-.slide-next { animation: slide-from-right 0.42s var(--ease-out) both; }
-.slide-prev { animation: slide-from-left 0.42s var(--ease-out) both; }
-@keyframes slide-from-right { from { opacity: 0; transform: translateX(36px); } }
-@keyframes slide-from-left { from { opacity: 0; transform: translateX(-36px); } }
+.slide-next { animation: slide-from-right 0.3s ease-out both; }
+.slide-prev { animation: slide-from-left 0.3s ease-out both; }
+@keyframes slide-from-right { from { opacity: 0.55; transform: translateX(8px); } }
+@keyframes slide-from-left { from { opacity: 0.55; transform: translateX(-8px); } }
 
 /* 17) 관리자 화면 메뉴 전환: 화면은 아래에서 위로 살짝, 메뉴 선택 표시는 미끄러지듯 (사장님 요청) */
 html:active-view-transition-type(panel)::view-transition-old(root) { animation: none; }   /* 이전 화면은 그대로 두고 (빈 순간 없음) */
-html:active-view-transition-type(panel)::view-transition-new(root) { animation: panel-up 0.42s var(--ease-out) both; }
+html:active-view-transition-type(panel)::view-transition-new(root) { animation: panel-up 0.3s ease-out both; }
 @keyframes panel-out { to { opacity: 0; } }
-@keyframes panel-up { from { opacity: 0; transform: translateY(20px); } }
+@keyframes panel-up { from { opacity: 0; transform: translateY(8px); } }
 .owner-page .page-head h1 { view-transition-name: none; }          /* 제목 따로 움직이지 않게 */
 .owner-page .owner-panel, .owner-page .owner-panel > * { animation: none; }  /* 겹치는 효과 빼기 */
 .owner-page .side-nav { view-transition-name: side-nav; }           /* 메뉴는 제자리 */
