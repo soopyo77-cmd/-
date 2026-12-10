@@ -29,6 +29,7 @@ async function showOwner() {
   $("ownerView").hidden = false;
   $("logoutBtn").hidden = false;
   $("sideNav").hidden = false;
+  requestAnimationFrame(moveNavIndicator);
   if (!formStarted) {
     formStarted = true;
     try { await BookingForm.start({
@@ -967,8 +968,29 @@ document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.addEven
   if (adminDrawer.open) { adminDrawer.close(); setTimeout(showViewSmooth, 200); } else showViewSmooth();  // 메뉴가 닫힌 뒤 화면을 바꿔요
 }));
 // 관리자 화면 안에서 바꿀 때도 부드럽게 겹쳐 바뀌어요
+// 관리자 메뉴: 선택 표시가 새로 고른 칸으로 미끄러져 가요
+function moveNavIndicator() {
+  for (const nav of [$("sideNavLinks"), $("adminNav")]) {
+    if (!nav) continue;
+    let ind = nav.querySelector(".nav-ind");
+    if (!ind) { ind = document.createElement("span"); ind.className = "nav-ind"; ind.setAttribute("aria-hidden", "true"); nav.prepend(ind); }
+    const cur = nav.querySelector('a[aria-current="page"]');
+    if (!cur || !cur.offsetHeight) { ind.style.opacity = "0"; continue; }
+    ind.style.opacity = "1";
+    ind.style.height = cur.offsetHeight + "px";
+    ind.style.transform = `translateY(${cur.offsetTop}px)`;
+  }
+}
+// 화면은 아래에서 위로 살짝 올라와요 (메뉴는 제자리)
 function showViewSmooth() {
-  if (document.startViewTransition) document.startViewTransition(showView); else showView();
+  const after = () => { showView(); moveNavIndicator(); };
+  if (document.startViewTransition) {
+    try { document.startViewTransition({ update: after, types: ["panel"] }); return; } catch (e) { /* 옛 브라우저 */ }
+    document.startViewTransition(after);
+  } else after();
 }
 window.addEventListener("popstate", showViewSmooth);
 showView();
+requestAnimationFrame(moveNavIndicator);
+window.addEventListener("resize", moveNavIndicator);
+$("adminMenuBtn").addEventListener("click", () => requestAnimationFrame(moveNavIndicator));

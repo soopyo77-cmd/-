@@ -266,3 +266,23 @@ body.site { overflow-x: clip; }
 .slide-prev { animation: slide-from-left 0.42s var(--ease-out) both; }
 @keyframes slide-from-right { from { opacity: 0; transform: translateX(36px); } }
 @keyframes slide-from-left { from { opacity: 0; transform: translateX(-36px); } }
+
+/* 17) 관리자 화면 메뉴 전환: 화면은 아래에서 위로 살짝, 메뉴 선택 표시는 미끄러지듯 (사장님 요청) */
+html:active-view-transition-type(panel)::view-transition-old(root) { animation: panel-out 0.16s ease-in both; }
+html:active-view-transition-type(panel)::view-transition-new(root) { animation: panel-up 0.42s var(--ease-out) both; }
+@keyframes panel-out { to { opacity: 0; } }
+@keyframes panel-up { from { opacity: 0; transform: translateY(28px); } }
+.owner-page .page-head h1 { view-transition-name: none; }          /* 제목 따로 움직이지 않게 */
+.owner-page .owner-panel, .owner-page .owner-panel > * { animation: none; }  /* 겹치는 효과 빼기 */
+.owner-page .side-nav { view-transition-name: side-nav; }           /* 메뉴는 제자리 */
+::view-transition-group(side-nav) { animation: none; }
+::view-transition-old(side-nav) { animation: panel-out 0.2s ease-in both; }
+::view-transition-new(side-nav) { animation: pop-fade 0.2s ease-out both; }
+
+.drawer-nav { position: relative; }
+.drawer-nav a { position: relative; z-index: 1; }
+.drawer-nav a[aria-current="page"] { background: transparent; box-shadow: none; }
+.nav-ind { position: absolute; left: 0; right: 0; top: 0; height: 50px; z-index: 0; pointer-events: none;
+  background: rgb(255 255 255 / 0.09); border-radius: 4px; box-shadow: inset 3px 0 0 var(--accent); }
+.owner-page .side-nav .nav-ind { view-transition-name: nav-ind; }   /* 선택 표시가 새 칸으로 미끄러져요 */
+::view-transition-group(nav-ind) { animation-duration: 0.45s; animation-timing-function: var(--smooth); }
