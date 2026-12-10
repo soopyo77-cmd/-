@@ -295,3 +295,15 @@ html:active-view-transition-type(panel)::view-transition-new(root) { animation: 
 .site .times.fresh > .time { animation: none; }
 .cal-cell.just-picked, .site .day.just-picked { animation: day-pick 0.3s ease-out both; }
 @keyframes day-pick { from { background-color: var(--accent-soft); color: var(--fg); box-shadow: none; } }
+
+/* 20) 화면 전환: 투명해지는 순간 없이, 새 화면이 아래에서 위로 덮이듯 펼쳐져요 (커튼처럼, 사장님 요청) */
+::view-transition-new(root),
+html:active-view-transition-type(forward)::view-transition-new(root),
+html:active-view-transition-type(back)::view-transition-new(root),
+html:active-view-transition-type(panel)::view-transition-new(root) { animation: wipe-up 0.38s cubic-bezier(0.33, 0, 0.2, 1) both; opacity: 1; }
+::view-transition-old(root) { animation: none; opacity: 1; }
+@keyframes wipe-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* 위쪽 막대는 겹쳐 보이지 않게 새 것으로 바로 바뀌어요 */
+::view-transition-old(topbar) { animation: none; opacity: 0; }
+::view-transition-new(topbar) { animation: none; opacity: 1; }
+::view-transition-group(topbar) { animation: none; }
