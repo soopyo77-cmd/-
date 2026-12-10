@@ -1130,6 +1130,41 @@ def api_owner_month():
                    closed_weekday=SHOP["closed_weekday"], counts={r["date"]: int(r["n"]) for r in rows})
 
 
+def _week_sales(conn, monday):
+    """월요일부터 7일 동안 날짜별 예상 매출과 예약 수 (취소·노쇼는 빼요)."""
+    days = [(monday + timedelta(days=i)).isoformat() for i in range(7)]
+    rows = conn.fetchall("SELECT date, menu FROM bookings WHERE status = 'booked' AND date >= ? AND date <= ?",
+                         (days[0], days[-1]))
+    sales = {d: 0 for d in days}
+    count = {d: 0 for d in days}
+    for r in rows:
+        m = menu_of(r["menu"])
+        sales[r["date"]] += int(m["price"]) if m else 0
+        count[r["date"]] += 1
+    return [{"date": d, "sales": sales[d], "count": count[d]} for d in days]
+
+
+@app.get("/api/owner/week")
+@owner_required
+def api_owner_week():
+    """주간 매출 그래프용: 고른 날짜가 들어 있는 주(월~일)와 지난주 합계."""
+    raw = str(request.args.get("date") or now_kst().date().isoformat())
+    try:
+        day = datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify(error="날짜 형식이 잘못됐어요."), 400
+    monday = day - timedelta(days=day.weekday())
+    conn = database.connect()
+    try:
+        week = _week_sales(conn, monday)
+        prev = _week_sales(conn, monday - timedelta(days=7))
+    finally:
+        conn.close()
+    return jsonify(start=monday.isoformat(), today=now_kst().date().isoformat(), days=week,
+                   total=sum(d["sales"] for d in week), count=sum(d["count"] for d in week),
+                   prev_total=sum(d["sales"] for d in prev))
+
+
 @app.get("/api/owner/new")
 @owner_required
 def api_owner_new():

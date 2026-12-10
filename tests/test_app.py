@@ -537,6 +537,27 @@ def test_owner_month_counts(client):
     assert client.get("/api/owner/month?month=bad").status_code == 400
 
 
+def test_owner_week_sales(client):
+    """주간 매출: 그 주 월~일 7칸, 시술 가격 합계, 취소한 예약은 빼요."""
+    am = client.app_module
+    assert client.get("/api/owner/week").status_code == 401
+    login(client)
+    d = open_day(am)
+    b = booking(am, start=11 * 60)
+    client.post("/api/bookings", json=b)
+    client.post("/api/bookings", json=booking(am, designer="harin", phone="010-2222-3333", start=11 * 60))
+    harin = next(x for x in client.get(f"/api/owner/bookings?date={d}").get_json()["bookings"] if x["designer"] == "harin")
+    assert client.post(f"/api/owner/bookings/{harin['id']}/cancel").status_code == 200
+    data = client.get(f"/api/owner/week?date={d}").get_json()
+    price = am.menu_of(b["menu"])["price"]
+    assert len(data["days"]) == 7 and d in [x["date"] for x in data["days"]]
+    assert am.datetime.strptime(data["start"], "%Y-%m-%d").weekday() == 0
+    day = next(x for x in data["days"] if x["date"] == d)
+    assert day["sales"] == price and day["count"] == 1
+    assert data["total"] == price and data["prev_total"] == 0
+    assert client.get("/api/owner/week?date=bad").status_code == 400
+
+
 
 def test_message_templates_match_kakao_drafts(client):
     """알림톡 심사용 문장과 똑같이 나가는지 확인해요."""

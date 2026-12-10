@@ -365,8 +365,48 @@ async function loadLedger() {
     counts = data.counts || {};
     renderLedger();
     loadMonth();
+    loadWeek();
     renderSms();
   } catch (e) { if (!$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
+}
+
+// ===== 주간 매출 그래프 (고른 날짜가 들어 있는 월~일) =====
+const WEEK_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
+function wonShort(n) {
+  if (!n) return "0";
+  if (n >= 10000) { const man = n / 10000; return (man >= 100 ? Math.round(man) : Math.round(man * 10) / 10).toLocaleString("ko-KR") + "만"; }
+  return n.toLocaleString("ko-KR");
+}
+async function loadWeek() {
+  if (!ownerDate) return;
+  let data;
+  try { data = await api("/api/owner/week?date=" + encodeURIComponent(ownerDate)); } catch { return; }
+  const md = d => { const [, m, dd] = d.split("-").map(Number); return `${m}/${dd}`; };
+  $("weekRange").textContent = `${md(data.days[0].date)} – ${md(data.days[6].date)}`;
+  $("weekTotal").textContent = data.total.toLocaleString("ko-KR") + "원";
+  const diff = $("weekDiff");
+  if (data.prev_total > 0) {
+    const pct = Math.round((data.total - data.prev_total) / data.prev_total * 100);
+    diff.textContent = (pct >= 0 ? "▲ " : "▼ ") + Math.abs(pct) + "% 지난주보다";
+    diff.className = "week-diff " + (pct >= 0 ? "up" : "down");
+  } else { diff.textContent = `예약 ${data.count}건`; diff.className = "week-diff"; }
+  const max = Math.max(...data.days.map(d => d.sales), 1);
+  const chart = $("weekChart"); chart.innerHTML = "";
+  data.days.forEach((d, i) => {
+    const col = document.createElement("button"); col.type = "button"; col.className = "wk-col";
+    if (d.date === ownerDate) col.classList.add("on");
+    if (d.date === data.today) col.classList.add("today");
+    col.setAttribute("aria-label", `${md(d.date)}(${WEEK_DAYS[i]}) ${d.sales.toLocaleString("ko-KR")}원, 예약 ${d.count}건`);
+    const amt = document.createElement("span"); amt.className = "wk-amt"; amt.textContent = d.sales ? wonShort(d.sales) : "";
+    const track = document.createElement("span"); track.className = "wk-track";
+    const bar = document.createElement("span"); bar.className = "wk-bar";
+    bar.style.height = d.sales ? Math.max(6, Math.round(d.sales / max * 100)) + "%" : "0";
+    track.append(amt, bar);
+    const lab = document.createElement("span"); lab.className = "wk-day"; lab.textContent = WEEK_DAYS[i];
+    col.append(track, lab);
+    col.addEventListener("click", () => { ownerDate = d.date; loadLedger(); });
+    chart.append(col);
+  });
 }
 
 function tag(text, cls) { const s = document.createElement("span"); s.className = "tag " + (cls || ""); s.textContent = text; return s; }

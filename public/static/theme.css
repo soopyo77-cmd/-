@@ -156,3 +156,35 @@ dialog.drawer .drawer-logo, .side-nav .drawer-logo { color: #fff; }
 .site .cat::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: var(--accent); }
 .owner-page .stats { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 0.8fr); }
 .owner-page .stat b { white-space: nowrap; font-size: clamp(1.05rem, 4.6vw, 1.5rem); overflow-wrap: normal; }
+
+/* ----- 주간 매출 그래프 ----- */
+.week-head { display: flex; align-items: baseline; gap: 8px; }
+.week-head h2 { margin: 0; }
+.week-range { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.week-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: -4px; }
+.week-sum b { font-size: 1.7rem; font-weight: 900; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.week-diff { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.week-diff.up { color: var(--accent); }
+.week-diff.down { color: var(--bad); }
+.week-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 190px; }
+.wk-col { all: unset; display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; cursor: pointer; border-radius: 10px; }
+.wk-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.wk-amt { height: 1.2em; text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-track { flex: 1 1 auto; display: flex; align-items: flex-end; }
+.wk-bar { width: 100%; border-radius: 8px; background: var(--accent-bar); transition: height 0.5s var(--spring, ease), background 0.2s; }
+.wk-col:hover .wk-bar { background: color-mix(in srgb, var(--accent) 45%, var(--accent-bar)); }
+.wk-col.on .wk-bar { background: var(--accent); }
+.wk-col.on .wk-amt { color: var(--accent); }
+.wk-day { text-align: center; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.wk-col.on .wk-day { color: var(--fg); font-weight: 800; }
+.wk-col.today .wk-day::after { content: ""; display: block; width: 4px; height: 4px; margin: 2px auto 0; border-radius: 50%; background: var(--accent); }
+@media (min-width: 1000px) { .week-chart { height: 220px; gap: 14px; } }
+.wk-track { flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 0; }
+.wk-amt { flex: 0 0 auto; }
+.wk-day { position: relative; }
+.wk-col.today .wk-day::after { position: absolute; left: 50%; bottom: -6px; margin: 0 0 0 -2px; }
+.week-chart { padding-bottom: 6px; }
+.wk-track { align-items: center; }
+.wk-amt { align-self: center; }
+.wk-bar { max-width: 64px; }
+.wk-bar { min-height: 4px; }
