@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="/static/site.css">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/trend.css">
-<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/owner*"}}]},"eagerness":"moderate"}]}</script>
+<script src="/static/vt.js"></script>
+<script type="speculationrules">{"prerender":[{"where":{"or":[{"href_matches":"/book"},{"href_matches":"/my"},{"href_matches":"/reviews"},{"href_matches":"/dongtan"}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/owner*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="site page-home has-cta">
 <header class="topbar">

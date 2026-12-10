@@ -195,3 +195,67 @@ dialog[open]::backdrop { animation: pop-fade 0.35s ease-out both; }
 .site .step .row-link .rl-ico { border-radius: 4px; }
 .car-dots i { border-radius: 0; }
 .skeleton, #ledger:empty, #reviewList:empty, .times .skeleton { border-radius: var(--r-ctl); }
+
+/* =====================================================================
+   최신 전환 효과 모음 (2차)
+   ===================================================================== */
+
+/* 7) 화면 넘김 방향: 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 (vt.js가 방향을 알려줘요) */
+html:active-view-transition-type(forward)::view-transition-old(root) { animation: vt-push-out 0.32s cubic-bezier(0.4, 0, 1, 1) both; }
+html:active-view-transition-type(forward)::view-transition-new(root) { animation: vt-push-in 0.5s var(--ease-out) both; }
+html:active-view-transition-type(back)::view-transition-old(root) { animation: vt-pop-out 0.32s cubic-bezier(0.4, 0, 1, 1) both; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation: vt-pop-in 0.5s var(--ease-out) both; }
+@keyframes vt-push-out { to { opacity: 0; transform: translateX(-6%); filter: blur(3px); } }
+@keyframes vt-push-in { from { opacity: 0; transform: translateX(8%); filter: blur(4px); } }
+@keyframes vt-pop-out { to { opacity: 0; transform: translateX(6%); filter: blur(3px); } }
+@keyframes vt-pop-in { from { opacity: 0; transform: translateX(-8%); filter: blur(4px); } }
+
+/* 8) 페이지 제목은 화면이 바뀌어도 같은 자리에서 모양만 바뀌어요 (공유 요소 전환) */
+.page-head h1 { view-transition-name: page-title; }
+::view-transition-group(page-title) { animation-duration: 0.45s; animation-timing-function: var(--ease-out); }
+
+/* 9) 위쪽 보라 진행 막대: 스크롤한 만큼 차올라요 (스크롤 연동) */
+@supports (animation-timeline: scroll()) {
+  body.site::before { content: ""; position: fixed; left: 0; top: 0; z-index: 60; width: 100%; height: 3px; background: var(--accent);
+    transform-origin: 0 50%; transform: scaleX(0); animation: progress linear both; animation-timeline: scroll(root); pointer-events: none; }
+  @keyframes progress { to { transform: scaleX(1); } }
+  /* 위쪽 막대: 내리기 시작하면 그림자가 생기고 조금 납작해져요 */
+  .topbar { animation: bar-lift linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
+  @keyframes bar-lift { to { box-shadow: 0 6px 18px -12px rgb(20 10 50 / 0.35); background: color-mix(in srgb, var(--paper) 90%, transparent); } }
+  /* 첫 화면 로고: 내리면 살짝 작아지며 흐려져요 (패럴랙스) */
+  .home-hero .hh-mark, .home-hero .logo-sub, .home-hero .logo-line { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 320px; }
+  @keyframes hero-out { to { opacity: 0.15; transform: translateY(40px) scale(0.92); } }
+}
+
+/* 10) 로고 글자가 왼쪽부터 닦이듯 나타나요 (클립 리빌) */
+.hh-mark, .logo { animation: wipe 0.9s var(--ease-out) 0.1s both; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); opacity: 0.2; } to { clip-path: inset(0 0 0 0); } }
+.logo-line { animation: line-grow 0.6s var(--ease-out) 0.55s both; transform-origin: 50% 50%; }
+@keyframes line-grow { from { transform: scaleX(0); } }
+.home-hero .hh-mark, .home-hero .logo-sub, .home-hero .logo-line { animation-timeline: auto; }
+@supports (animation-timeline: scroll()) {
+  .home-hero .hh-mark { animation: wipe 0.9s var(--ease-out) 0.1s both, hero-out linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 320px; }
+  .home-hero .logo-line { animation: line-grow 0.6s var(--ease-out) 0.55s both, hero-out linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 320px; }
+  .home-hero .logo-sub { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 320px; }
+}
+
+/* 11) 숨어 있던 칸(예약 입력칸·안내 문구·문자 미리보기)이 나타날 때 스르륵 */
+.status:not([hidden]), #formBox:not([hidden]), #smsBox:not([hidden]), .owner-panel:not([hidden]) { animation: rise 0.45s var(--ease-out) both; }
+
+/* 12) 접히는 칸(details)이 부드럽게 열리고 닫혀요 */
+:root { interpolate-size: allow-keywords; }
+details::details-content { height: 0; overflow: clip; transition: height 0.35s var(--ease-out), content-visibility 0.35s allow-discrete; }
+details[open]::details-content { height: auto; }
+
+/* 13) 누르는 순간 반응: 카드·타일·칸이 눌리듯 들어가요 */
+.site .opt:not(:disabled):active, .site .day:not(:disabled):active, .site .time:not(:disabled):active, .site .bk-card:active, .site .branch:active { transform: scale(0.97); }
+
+/* 14) 글자 링크: 마우스를 올리면 밑줄이 왼쪽에서 그어져요 */
+@media (hover: hover) {
+  .footer a, .privacy-link { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.3s var(--ease-out); }
+  .footer a:hover, .privacy-link:hover { background-size: 100% 1px; }
+}
+
+/* 15) 사진은 흐릿하다가 또렷하게 (디자인 사진·리뷰 사진) */
+.car-slide img, .gl-tile img, .rv-photos img { animation: img-in 0.6s var(--ease-out) both; }
+@keyframes img-in { from { opacity: 0; filter: blur(8px); transform: scale(1.03); } }
