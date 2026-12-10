@@ -49,7 +49,7 @@ const BookingForm = (() => {
   // 시술+선생님별로 14일치 빈 시간을 한 번에 받아서 기억해둬요 → 날짜를 누르면 바로 보여요
   const cache = {};          // "시술|선생님" → { days: {날짜: [시간들]}, at: 받은 시각 }
   let loading = false;
-  let lastShownKey = "", lastDate = null;
+  let lastShownKey = "", lastDate = null, dayPickedAt = 0;
   const inflight = {};       // 지금 서버에 물어보는 중인 것
   const FRESH_MS = 60 * 1000; // 1분 지나면 새로 받아요
 
@@ -93,6 +93,7 @@ const BookingForm = (() => {
   }
 
   function render() {
+    if (pick.date !== lastDate) { dayPickedAt = lastDate ? performance.now() : 0; lastDate = pick.date; }
     const mg = $("menuGrid"); mg.innerHTML = "";
     let lastCat = null;
     for (const m of config.menu) {
@@ -142,6 +143,10 @@ const BookingForm = (() => {
       const n = document.createElement("b"); n.textContent = d.day;
       b.append(w, n);
       b.addEventListener("click", () => { if (pick.date !== d.date) wantStart = null; pick.date = d.date; pick.start = null; loadTimes(); });  // 기억해둔 시간으로 바로 보여줘요
+      if (d.date === pick.date) {  // 새로 고른 날짜 칸만 은은하게 (다시 그려져도 이어져요)
+        const t = performance.now() - dayPickedAt;
+        if (dayPickedAt && t < 320) { b.classList.add("just-picked"); b.style.animationDelay = -Math.round(t) + "ms"; }
+      }
       dr.append(b);
     }
     dr.scrollLeft = keepScroll;
@@ -149,11 +154,7 @@ const BookingForm = (() => {
 
     const tg = $("timeGrid"); tg.innerHTML = "";
     const shownKey = [pick.menu, pick.designer, pick.date, loading].join("|");  // 날짜·시술이 바뀔 때만 시간 칸이 톡톡 나타나요
-    tg.classList.toggle("fresh", shownKey !== lastShownKey); lastShownKey = shownKey;
-    if (pick.date && lastDate && pick.date !== lastDate) {  // 다른 날을 고르면 시간 칸이 그 방향으로 밀려 들어와요
-      tg.classList.remove("slide-next", "slide-prev"); void tg.offsetWidth; tg.classList.add(pick.date > lastDate ? "slide-next" : "slide-prev");  // 아주 짧고 작게
-    }
-    if (pick.date) lastDate = pick.date;
+    lastShownKey = shownKey;
     if (!pick.menu || !pick.designer || !pick.date) {
       $("timeHint").textContent = wantStart !== null && pick.date
         ? `시술을 고르면 선택하신 ${timeLabel(wantStart)}이 바로 선택돼요.`

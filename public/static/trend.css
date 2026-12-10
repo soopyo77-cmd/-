@@ -290,3 +290,8 @@ html:active-view-transition-type(panel)::view-transition-new(root) { animation: 
 /* 18) 깜빡임 방지: 이전 화면 위에 새 화면을 그대로 덮어요 (밝아지거나 빈 순간 없음) */
 ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
 ::view-transition-image-pair(root) { isolation: auto; }
+
+/* 19) 날짜 고를 때는 달력(날짜판) 안에서만 은은하게: 고른 칸이 부드럽게 채워져요. 그 밖은 그냥 바로 바뀌어요 (사장님 요청) */
+.site .times.fresh > .time { animation: none; }
+.cal-cell.just-picked, .site .day.just-picked { animation: day-pick 0.3s ease-out both; }
+@keyframes day-pick { from { background-color: var(--accent-soft); color: var(--fg); box-shadow: none; } }

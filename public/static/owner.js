@@ -325,11 +325,18 @@ async function loadMonth() {
 function slideIn(els, dir) {
   for (const el of els) { if (!el) continue; el.classList.remove("slide-next", "slide-prev"); void el.offsetWidth; el.classList.add("slide-" + dir); }
 }
-let lastCalMonth = null, lastLedgerDate = null;
+let lastCalMonth = null, lastPicked = null, pickedAt = 0;
+// 달력 칸은 다시 그려져도 효과가 끊기지 않고 이어져요
+function pickedGlow(el) {
+  const t = performance.now() - pickedAt;
+  if (!pickedAt || t > 320) return;
+  el.classList.add("just-picked"); el.style.animationDelay = -Math.round(t) + "ms";
+}
 function renderCalendar() {
   if (!calMonth) calMonth = ym(ownerDate || monthInfo.today || new Date().toISOString());
   if (lastCalMonth && calMonth !== lastCalMonth) slideIn([$("calGrid")], calMonth > lastCalMonth ? "next" : "prev");
   lastCalMonth = calMonth;
+  if (ownerDate !== lastPicked) { pickedAt = lastPicked ? performance.now() : 0; lastPicked = ownerDate; }
   const [y, m] = calMonth.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
   const grid = $("calGrid"); grid.replaceChildren();
@@ -347,6 +354,7 @@ function renderCalendar() {
     b.className = "cal-cell" + (dow === 0 ? " sun" : dow === 6 ? " sat" : "") + (date === monthInfo.today ? " today" : "")
       + (date < monthInfo.today ? " past" : "") + (closed ? " closed" : "");
     b.setAttribute("aria-pressed", String(date === ownerDate));
+    if (date === ownerDate) pickedGlow(b);  // 새로 고른 날짜만 은은하게
     b.setAttribute("aria-label", `${m}월 ${d}일 예약 ${n}건` + (closed ? " 휴무" : ""));
     const num = document.createElement("b"); num.textContent = d;
     b.append(num);
@@ -425,8 +433,6 @@ function renderLedger() {
   const [yy, mm, dd] = ownerDate.split("-").map(Number);
   const W = ["일", "월", "화", "수", "목", "금", "토"][new Date(yy, mm - 1, dd).getDay()];
   $("ledgerTitle").textContent = (day ? day.label : `${mm}월 ${dd}일(${W})`) + " 예약";
-  if (lastLedgerDate && ownerDate !== lastLedgerDate) slideIn([$("ledger")], ownerDate > lastLedgerDate ? "next" : "prev");
-  lastLedgerDate = ownerDate;
 
   renderCalendar();
 
