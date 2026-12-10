@@ -307,3 +307,41 @@ html:active-view-transition-type(panel)::view-transition-new(root) { animation: 
 ::view-transition-old(topbar) { animation: none; opacity: 0; }
 ::view-transition-new(topbar) { animation: none; opacity: 1; }
 ::view-transition-group(topbar) { animation: none; }
+
+/* =====================================================================
+   21) 참고 사이트와 같은 전환 효과 (사장님 요청: "그대로")
+   - 다음 화면: 오른쪽에서 밀려 들어오며 또렷해져요 (0.48초, 끝에서 부드럽게 멈춤)
+   - 뒤로 가기: 왼쪽에서 살짝 작게 들어와요 (0.42초)
+   - 위쪽 막대: 위에서 살짝 내려와요 / 내용 카드: 아래에서 차례로 떠올라요
+   - 버튼을 누르면 쏙 들어갔다가 통통 돌아와요
+   ===================================================================== */
+:root { --ref-spring: cubic-bezier(.32,.72,0,1); --ref-ease: cubic-bezier(.2,.8,.2,1); --ref-bounce: cubic-bezier(.34,1.4,.64,1); }
+@keyframes pgpush { 0% { opacity: .2; transform: translateX(42%); } 100% { opacity: 1; transform: none; } }
+@keyframes pgpop { 0% { opacity: .4; transform: translateX(-22%) scale(.98); } 100% { opacity: 1; transform: none; } }
+@keyframes ref-rise { 0% { opacity: 0; transform: translateY(18px) scale(.985); } 100% { opacity: 1; transform: none; } }
+@keyframes barin { 0% { opacity: 0; transform: translateY(-8px); } 100% { opacity: 1; transform: none; } }
+
+/* 화면 넘김 (손님 화면 + 관리자 메뉴) */
+::view-transition-old(root),
+html:active-view-transition-type(forward)::view-transition-old(root),
+html:active-view-transition-type(back)::view-transition-old(root),
+html:active-view-transition-type(panel)::view-transition-old(root) { animation: none; opacity: 0; }
+::view-transition-new(root),
+html:active-view-transition-type(forward)::view-transition-new(root),
+html:active-view-transition-type(panel)::view-transition-new(root) { animation: pgpush .48s var(--ref-spring) both; opacity: 1; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation: pgpop .42s var(--ref-spring) both; }
+::view-transition-new(topbar) { animation: barin .35s var(--ref-spring) both; }
+
+/* 내용 카드: 아래에서 차례로 */
+.site .wrap > *:not(.page-head):not(dialog), .owner-page .owner-panel > *:not(.page-head) { animation: ref-rise .5s var(--ref-spring) both; }
+.site .wrap > :nth-child(3), .owner-page .owner-panel > :nth-child(3) { animation-delay: .05s; }
+.site .wrap > :nth-child(4), .owner-page .owner-panel > :nth-child(4) { animation-delay: .1s; }
+.site .wrap > :nth-child(n+5), .owner-page .owner-panel > :nth-child(n+5) { animation-delay: .16s; }
+
+/* 누르는 느낌 */
+.site .btn, .site .opt, .site .day, .site .time, .site .chip, .site .step .row-link, .drawer-nav a { transition: background .2s, color .2s, box-shadow .2s, transform .3s var(--ref-bounce); }
+.site .btn:not(:disabled):active, .site .opt:not(:disabled):active, .site .day:not(:disabled):active, .site .time:not(:disabled):active,
+.site .chip:active, .site .step .row-link:active, .drawer-nav a:active { transform: scale(.95); transition-duration: .08s; }
+
+/* 메뉴 선택 표시: 참고 사이트의 탭처럼 미끄러져요 */
+::view-transition-group(nav-ind) { animation-duration: .4s; animation-timing-function: var(--ref-spring); }

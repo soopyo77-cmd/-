@@ -988,10 +988,16 @@ function moveNavIndicator() {
   }
 }
 // 화면은 아래에서 위로 살짝 올라와요 (메뉴는 제자리)
+function viewIndex() {
+  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu" }[location.hash] || "main";
+  return [...document.querySelectorAll("#sideNavLinks a")].findIndex(a => a.dataset.go === want);
+}
+let shownIndex = viewIndex();
 function showViewSmooth() {
+  const to = viewIndex(), dir = to < shownIndex ? "back" : "forward"; shownIndex = to;  // 위 메뉴로 가면 뒤로, 아래 메뉴로 가면 앞으로
   const after = () => { showView(); moveNavIndicator(); };
   if (document.startViewTransition) {
-    try { document.startViewTransition({ update: after, types: ["panel"] }); return; } catch (e) { /* 옛 브라우저 */ }
+    try { document.startViewTransition({ update: after, types: ["panel", dir] }); return; } catch (e) { /* 옛 브라우저 */ }
     document.startViewTransition(after);
   } else after();
 }
