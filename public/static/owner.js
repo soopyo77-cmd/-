@@ -20,7 +20,7 @@ async function api(path, options = {}) {
 // ===== 로그인 =====
 function showLogin() {
   $("loginBox").hidden = false; $("loginLogo").hidden = false; $("topBar").hidden = true;
-  $("ownerView").hidden = true; $("logoutBtn").hidden = true;
+  $("ownerView").hidden = true; $("logoutBtn").hidden = true; $("sideNav").hidden = true;
 }
 async function showOwner() {
   $("loginBox").hidden = true;
@@ -28,6 +28,7 @@ async function showOwner() {
   $("topBar").hidden = false;
   $("ownerView").hidden = false;
   $("logoutBtn").hidden = false;
+  $("sideNav").hidden = false;
   if (!formStarted) {
     formStarted = true;
     try { await BookingForm.start({
@@ -903,17 +904,18 @@ adminDrawer.addEventListener("click", e => { if (e.target === adminDrawer) admin
 function showView() {
   const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu" }[location.hash] || "main";
   document.querySelectorAll(".owner-panel").forEach(p => { p.hidden = p.dataset.view !== want; });
-  document.querySelectorAll("#adminNav a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
+  document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
   if (want === "reviews") loadReviews();
   if (want === "home") loadDesigns();
   if (want === "menu") loadMenuAdmin();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll("#adminNav a").forEach(a => a.addEventListener("click", e => {
+$("sideOut").addEventListener("click", () => $("logoutBtn").click());
+document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.addEventListener("click", e => {
   e.preventDefault();
   const hash = a.dataset.go === "main" ? "" : "#" + a.dataset.go;
   if (location.hash !== hash) history.pushState(null, "", location.pathname + hash);
-  adminDrawer.close(); setTimeout(showViewSmooth, 200);  // 메뉴가 닫힌 뒤 화면을 바꿔요
+  if (adminDrawer.open) { adminDrawer.close(); setTimeout(showViewSmooth, 200); } else showViewSmooth();  // 메뉴가 닫힌 뒤 화면을 바꿔요
 }));
 // 관리자 화면 안에서 바꿀 때도 부드럽게 겹쳐 바뀌어요
 function showViewSmooth() {

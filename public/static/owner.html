@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f9f0ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1b1416" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>티앤리 동탄호수점 관리자</title>
@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/theme.css">
 <link rel="manifest" href="/static/owner.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
@@ -26,6 +27,17 @@
   <h1 class="tb-logo">TANRY</h1>
   <button class="btn small ghost tb-out" id="logoutBtn" type="button" hidden>로그아웃</button>
 </header>
+<!-- 넓은 화면(PC)에서 늘 보이는 왼쪽 검정 메뉴 -->
+<aside class="side-nav" id="sideNav" hidden aria-label="관리자 메뉴">
+  <p class="drawer-logo">TANRY</p>
+  <nav class="drawer-nav" id="sideNavLinks">
+    <a href="#" data-go="main">예약 관리</a>
+    <a href="#reviews" data-go="reviews">손님 리뷰 관리</a>
+    <a href="#menu" data-go="menu">시술·가격 관리</a>
+    <a href="#home" data-go="home">메인 화면 관리</a>
+  </nav>
+  <button class="btn small side-out" id="sideOut" type="button">로그아웃</button>
+</aside>
 <div class="wrap">
 
   <!-- 로그인 화면 로고 -->
