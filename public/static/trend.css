@@ -5,12 +5,12 @@
 :root {
   --accent-2: #c76bd9;                 /* 보라 → 분홍 그라데이션 끝색 */
   --accent-3: #6d7cf2;                 /* 보라 → 파랑 그라데이션 시작색 */
-  --grad: linear-gradient(120deg, var(--accent-3) 0%, var(--accent) 45%, var(--accent-2) 100%);
+  --grad: var(--accent);   /* 그라데이션 없이 단색 보라 */
   --glass: rgb(255 255 255 / 0.6);
   --glass-line: rgb(255 255 255 / 0.9);
   --shadow-1: 0 1px 2px rgb(30 20 60 / 0.04), 0 4px 14px -6px rgb(60 40 120 / 0.12);
   --shadow-2: 0 2px 4px rgb(30 20 60 / 0.05), 0 18px 40px -18px rgb(80 50 160 / 0.32);
-  --card-r: 24px;
+  --card-r: 6px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 @media (prefers-color-scheme: dark) {
@@ -22,23 +22,8 @@
   }
 }
 
-/* ----- 오로라 배경: 은은한 보라·분홍·파랑 빛이 천천히 흘러요 ----- */
-body.site { background: var(--bg); isolation: isolate; }
-body.site::before {
-  content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(38vmax 30vmax at 12% 8%, color-mix(in srgb, var(--accent-3) 34%, transparent), transparent 70%),
-    radial-gradient(34vmax 28vmax at 92% 18%, color-mix(in srgb, var(--accent-2) 30%, transparent), transparent 70%),
-    radial-gradient(40vmax 34vmax at 55% 100%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%);
-  filter: blur(10px);
-  animation: aurora 26s ease-in-out infinite alternate;
-}
-@keyframes aurora {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(3vmax, -2vmax, 0) scale(1.06); }
-  100% { transform: translate3d(-2vmax, 2vmax, 0) scale(1.02); }
-}
-.owner-page::before { opacity: 0.55; }
+/* ----- 바탕: 단색 (그라데이션 없음) ----- */
+body.site { background: var(--bg); }
 
 /* ----- 위쪽 막대: 반투명 유리 ----- */
 .topbar {
@@ -46,17 +31,10 @@ body.site::before {
   -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
-.tb-logo::before, .drawer-logo::before { background: var(--grad); border-radius: 7px; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
+.tb-logo::before, .drawer-logo::before { background: var(--grad);  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
 
-/* ----- 큰 로고·제목: 그라데이션 글씨 ----- */
-.hh-mark, .logo {
-  background: linear-gradient(120deg, var(--fg) 30%, var(--accent) 70%, var(--accent-2));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.logo-line { background: var(--grad); width: 40px; }
-.page-head h1 {
-  background: linear-gradient(transparent 64%, color-mix(in srgb, var(--accent-2) 26%, transparent) 64%, color-mix(in srgb, var(--accent) 30%, transparent) 92%, transparent 92%);
-}
+/* ----- 큰 로고·제목: 단색 ----- */
+.logo-line { background: var(--accent); width: 40px; height: 4px; border-radius: 0; }
 
 /* ----- 카드: 유리 + 부드러운 층 그림자 ----- */
 .site .step, .row-links, .site.landing-page .branches, .owner-page .stat, .site .bk-card, .site .card {
@@ -65,30 +43,26 @@ body.site::before {
   border: 1px solid var(--glass-line);
   box-shadow: var(--shadow-1);
 }
-.site .step { border-radius: var(--card-r); }
+.site .step {  }
 .site .wrap > .step + .step, .site .wrap .wrap > .step + .step, .site .home-hero + .step { border-top: 1px solid var(--glass-line); }
 .site .step .row-links { background: none; border: 0; border-top: 1px solid var(--line); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.site .step h2 .n { background: var(--grad); color: #fff; border-radius: 9px; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
+.site .step h2 .n { background: var(--grad); color: #fff;  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
 .site .bk-card.booked, .site .bk-card:not(.canceled):not(.done) { box-shadow: inset 4px 0 0 var(--accent), var(--shadow-1); }
 
-/* 이벤트 띠: 테두리가 그라데이션 */
-.home-hero .event {
-  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--grad) border-box;
-  border: 1.5px solid transparent; border-radius: 20px; box-shadow: var(--shadow-1);
-}
-.home-hero .event b { background: var(--grad); color: #fff; border-radius: 999px; }
+/* 이벤트 띠: 보라 테두리 */
+.home-hero .event { background: var(--paper); border: 1.5px solid var(--accent); box-shadow: var(--shadow-1); }
+.home-hero .event b { background: var(--grad); color: #fff;  }
 
-/* ----- 고르는 칸: 알약 모양 + 선택하면 그라데이션 ----- */
+/* ----- 고르는 칸: 네모 + 선택하면 진한 보라 ----- */
 .site .opt, .site .day, .site .time, .site .chip {
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   border-color: color-mix(in srgb, var(--line) 80%, transparent);
   transition: transform 0.35s var(--spring), background-color 0.2s, border-color 0.2s, box-shadow 0.25s, color 0.2s;
 }
-.site .opt { border-radius: 18px; }
-.site .time { border-radius: 999px; }
+.site .opt {  }
+.site .time {  }
 .site .opt[aria-pressed="true"] {
-  background: linear-gradient(color-mix(in srgb, var(--accent-soft) 92%, var(--paper)), var(--accent-soft)) padding-box, var(--grad) border-box;
-  border: 1.5px solid transparent; box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 80%, transparent);
+  background: var(--accent-soft); border: 1.5px solid var(--accent); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 .site .day[aria-pressed="true"], .site .time[aria-pressed="true"], .site .chip.on {
   background: var(--grad); border-color: transparent; color: #fff;
@@ -96,54 +70,52 @@ body.site::before {
 }
 .site .field input:focus, .site .field textarea:focus, .site .field select:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 
-/* ----- 버튼: 주 버튼은 그라데이션 + 빛, 누르면 쏙 ----- */
-.site .btn { border-radius: 999px; transition: transform 0.3s var(--spring), box-shadow 0.25s, filter 0.2s, background-position 0.6s var(--ease-out); }
+/* ----- 버튼: 주 버튼은 단색 보라, 누르면 쏙 ----- */
+.site .btn {  transition: transform 0.3s var(--spring), box-shadow 0.25s, filter 0.2s; }
 .site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):not(.small) {
-  background: var(--grad); background-size: 160% 100%; background-position: 0% 50%;
-  border-color: transparent; color: #fff;
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 85%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  background: var(--accent); border-color: var(--accent); color: #fff;
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 85%, transparent);
 }
 .site .btn.small:not(.ghost):not(.danger) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .site .btn.ghost { background: color-mix(in srgb, var(--paper) 70%, transparent); border: 1px solid var(--line); }
 .site .btn:not(:disabled):active { transform: scale(0.96); }
 @media (hover: hover) {
   .site .btn:not(:disabled):hover { transform: translateY(-1px); }
-  .site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):not(.small):not(:disabled):hover { background-position: 100% 50%; box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
+  .site .btn:not(.ghost):not(.danger):not(.cp-yes):not(.listening):not(.small):not(:disabled):hover { filter: brightness(1.06); box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--accent) 90%, transparent); }
   .site .opt:not(:disabled):hover, .site .day:not(:disabled):hover, .site .time:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--shadow-1); }
   .site .bk-card, .site .card, .owner-page .stat, .row-link, .site .branch { transition: transform 0.35s var(--ease-out), box-shadow 0.35s; }
   .site .bk-card:hover, .site .card:hover, .owner-page .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 }
-.bottom-cta { background: linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent) 55%, transparent); }
-.bottom-cta .btn { border-radius: 999px; min-height: 58px; font-size: 1.05rem; }
+.bottom-cta { background: none; }
+.bottom-cta .btn::after { content: none; }   /* 반짝 지나가는 빛 없음 */
+.bottom-cta .btn {  min-height: 58px; font-size: 1.05rem; }
 
 /* ----- 바로가기: 2칸 타일(벤토) ----- */
 .site .step .row-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border-top: 0; padding-top: 4px; }
 .site .step .row-link { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 96px; padding: 14px;
-  border: 1px solid var(--glass-line); border-radius: 18px; background: color-mix(in srgb, var(--paper) 75%, transparent); box-shadow: var(--shadow-1);
+  border: 1px solid var(--glass-line);  background: color-mix(in srgb, var(--paper) 75%, transparent); box-shadow: var(--shadow-1);
   font-size: 0.92rem; line-height: 1.35; position: relative; transition: transform 0.35s var(--spring), box-shadow 0.3s; }
 .site .step .row-link:last-child { border-bottom: 1px solid var(--glass-line); }
 .site .step .row-link::after { position: absolute; top: 12px; right: 14px; margin: 0; content: "↗"; font-size: 1rem; color: var(--muted); }
 .site .step .row-link img, .site .step .row-link .rl-ico { width: 30px; height: 30px; }
-.site .step .row-link .rl-ico { display: grid; place-items: center; border-radius: 9px; background: var(--grad); color: #fff; font-size: 0.95rem; }
+.site .step .row-link .rl-ico { display: grid; place-items: center;  background: var(--grad); color: #fff; font-size: 0.95rem; }
 .site .step .row-link:active { transform: scale(0.97); background: var(--accent-soft); }
 @media (hover: hover) { .site .step .row-link:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); } }
 
 /* ----- 상태 알약 ----- */
-.site .tag, .bk-status { border-radius: 999px; padding: 2px 10px; }
+.site .tag, .bk-status {  padding: 2px 10px; }
 
-/* ----- 관리자: 숫자 카드에 은은한 빛 ----- */
-.owner-page .stat { border-radius: 20px; position: relative; overflow: hidden; }
-.owner-page .stat::after { content: ""; position: absolute; right: -30%; top: -60%; width: 90%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 14%, transparent), transparent); pointer-events: none; }
-.owner-page .stat b { background: linear-gradient(120deg, var(--fg) 40%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.wk-bar { border-radius: 10px; background: color-mix(in srgb, var(--accent-bar) 90%, transparent); }
-.wk-col.on .wk-bar { background: linear-gradient(to top, var(--accent), var(--accent-2)); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
-.side-nav, dialog.drawer { background: linear-gradient(170deg, #17161d 0%, #1f1a2e 60%, #2a1f3f 100%); }
+/* ----- 관리자: 숫자 카드 위에 보라 선 ----- */
+.owner-page .stat {  position: relative; overflow: hidden; }
+.owner-page .stat::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: var(--accent); }
+.wk-bar {  background: color-mix(in srgb, var(--accent-bar) 90%, transparent); }
+.wk-col.on .wk-bar { background: var(--accent); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
+.side-nav, dialog.drawer { background: #17161d; }
 .drawer-nav a { transition: background-color 0.2s, color 0.2s, transform 0.3s var(--spring); }
 .drawer-nav a:active { transform: scale(0.97); }
 .drawer-nav a[aria-current="page"] { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
 .drawer-nav a[aria-current="page"]::before { background: var(--grad); }
-.site .ai-dialog, .site .cancel-pop, .site .scan-dialog { border-radius: 28px; box-shadow: var(--shadow-2); }
+.site .ai-dialog, .site .cancel-pop, .site .scan-dialog {  box-shadow: var(--shadow-2); }
 dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* =====================================================================
@@ -188,7 +160,7 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
 /* 5) 불러오는 동안: 반짝이는 뼈대(스켈레톤) */
 .skeleton, #ledger:empty, #reviewList:empty {
   position: relative; overflow: hidden;
-  background: color-mix(in srgb, var(--line) 70%, transparent); border-radius: 14px;
+  background: color-mix(in srgb, var(--line) 70%, transparent); 
 }
 .skeleton::after, #ledger:empty::after, #reviewList:empty::after {
   content: ""; position: absolute; inset: 0; transform: translateX(-100%);
@@ -197,10 +169,24 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
 }
 @media (prefers-color-scheme: dark) { .skeleton::after, #ledger:empty::after, #reviewList:empty::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent); } }
 #ledger:empty, #reviewList:empty { min-height: 180px; }
-.times .skeleton { min-height: 44px; border-radius: 999px; }
+.times .skeleton { min-height: 44px;  }
 @keyframes shimmer { to { transform: translateX(100%); } }
 
 /* 6) 팝업은 아래에서 쏙, 뒤 배경은 흐려지며 어두워져요 */
 dialog[open]::backdrop { animation: pop-fade 0.35s ease-out both; }
 
 /* '동작 줄이기'를 켠 기기에서도 같은 효과가 보여요 (사장님 요청) */
+
+/* =====================================================================
+   네모 위주 모양 (사장님 요청) — 모서리를 거의 각지게
+   ===================================================================== */
+:root { --r-card: 6px; --r-ctl: 4px; }
+.site .step, .row-links, .site.landing-page .branches, .owner-page .stat, .site .bk-card, .site .card, .car-slide,
+.site .ai-dialog, .site .cancel-pop, .site .scan-dialog, dialog, .home-hero .event, .site .step .row-link, .cal-cell, .status { border-radius: var(--r-card); }
+.site .opt, .site .day, .site .time, .site .chip, .chip, .site .btn, .site .btn.small, .site .branch-btn, .bottom-cta .btn,
+.site .field input, .site .field textarea, .site .field select, .copy-btn, .drawer-nav a, .side-out, .kakao-btn,
+.site .tag, .tag, .bk-status, .home-hero .event b, .site .step h2 .n, .wk-bar, .rv-photo-x, .rv-lightbox-x, .wk-col { border-radius: var(--r-ctl); }
+.tb-logo::before, .drawer-logo::before, .site .cat::before, .drawer-nav a::before { border-radius: 2px; }
+.site .step .row-link .rl-ico { border-radius: 4px; }
+.car-dots i { border-radius: 0; }
+.skeleton, #ledger:empty, #reviewList:empty, .times .skeleton { border-radius: var(--r-ctl); }
