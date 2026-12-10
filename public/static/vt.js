@@ -34,7 +34,7 @@
     })(t0);
   }
   function watch() {
-    document.querySelectorAll(".week-sum b, .owner-page .stat b").forEach(el => {
+    document.querySelectorAll("[data-count-up]").forEach(el => {
       new MutationObserver(() => countUp(el)).observe(el, { childList: true, characterData: true, subtree: true });
     });
   }
