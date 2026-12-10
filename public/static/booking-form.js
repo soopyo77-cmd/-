@@ -49,7 +49,7 @@ const BookingForm = (() => {
   // 시술+선생님별로 14일치 빈 시간을 한 번에 받아서 기억해둬요 → 날짜를 누르면 바로 보여요
   const cache = {};          // "시술|선생님" → { days: {날짜: [시간들]}, at: 받은 시각 }
   let loading = false;
-  let lastShownKey = "";
+  let lastShownKey = "", lastDate = null;
   const inflight = {};       // 지금 서버에 물어보는 중인 것
   const FRESH_MS = 60 * 1000; // 1분 지나면 새로 받아요
 
@@ -150,6 +150,10 @@ const BookingForm = (() => {
     const tg = $("timeGrid"); tg.innerHTML = "";
     const shownKey = [pick.menu, pick.designer, pick.date, loading].join("|");  // 날짜·시술이 바뀔 때만 시간 칸이 톡톡 나타나요
     tg.classList.toggle("fresh", shownKey !== lastShownKey); lastShownKey = shownKey;
+    if (pick.date && lastDate && pick.date !== lastDate) {  // 다른 날을 고르면 시간 칸이 그 방향으로 밀려 들어와요
+      tg.classList.remove("slide-next", "slide-prev"); void tg.offsetWidth; tg.classList.add(pick.date > lastDate ? "slide-next" : "slide-prev");
+    }
+    if (pick.date) lastDate = pick.date;
     if (!pick.menu || !pick.designer || !pick.date) {
       $("timeHint").textContent = wantStart !== null && pick.date
         ? `시술을 고르면 선택하신 ${timeLabel(wantStart)}이 바로 선택돼요.`

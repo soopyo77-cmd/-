@@ -320,8 +320,15 @@ async function loadMonth() {
   } catch (e) { /* 장부 쪽 오류 안내로 충분해요 */ }
 }
 
+// 다른 날·다른 달로 넘어가면 그 방향으로 밀려 들어와요 (다음 → 오른쪽에서, 이전 → 왼쪽에서)
+function slideIn(els, dir) {
+  for (const el of els) { if (!el) continue; el.classList.remove("slide-next", "slide-prev"); void el.offsetWidth; el.classList.add("slide-" + dir); }
+}
+let lastCalMonth = null, lastLedgerDate = null;
 function renderCalendar() {
   if (!calMonth) calMonth = ym(ownerDate || monthInfo.today || new Date().toISOString());
+  if (lastCalMonth && calMonth !== lastCalMonth) slideIn([$("calGrid")], calMonth > lastCalMonth ? "next" : "prev");
+  lastCalMonth = calMonth;
   const [y, m] = calMonth.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
   const grid = $("calGrid"); grid.replaceChildren();
@@ -417,6 +424,8 @@ function renderLedger() {
   const [yy, mm, dd] = ownerDate.split("-").map(Number);
   const W = ["일", "월", "화", "수", "목", "금", "토"][new Date(yy, mm - 1, dd).getDay()];
   $("ledgerTitle").textContent = (day ? day.label : `${mm}월 ${dd}일(${W})`) + " 예약";
+  if (lastLedgerDate && ownerDate !== lastLedgerDate) slideIn([$("ledgerTitle"), $("stats"), $("ledger")], ownerDate > lastLedgerDate ? "next" : "prev");
+  lastLedgerDate = ownerDate;
 
   renderCalendar();
 

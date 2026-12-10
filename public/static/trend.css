@@ -259,3 +259,10 @@ details[open]::details-content { height: auto; }
 /* 15) 사진은 흐릿하다가 또렷하게 (디자인 사진·리뷰 사진) */
 .car-slide img, .gl-tile img, .rv-photos img { animation: img-in 0.6s var(--ease-out) both; }
 @keyframes img-in { from { opacity: 0; filter: blur(8px); transform: scale(1.03); } }
+
+/* 16) 달력·장부·시간 칸: 다음 날(다음 달)은 오른쪽에서, 이전은 왼쪽에서 밀려 들어와요 */
+body.site { overflow-x: clip; }
+.slide-next { animation: slide-from-right 0.42s var(--ease-out) both; }
+.slide-prev { animation: slide-from-left 0.42s var(--ease-out) both; }
+@keyframes slide-from-right { from { opacity: 0; transform: translateX(36px); } }
+@keyframes slide-from-left { from { opacity: 0; transform: translateX(-36px); } }
