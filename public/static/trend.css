@@ -203,9 +203,4 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
 /* 6) 팝업은 아래에서 쏙, 뒤 배경은 흐려지며 어두워져요 */
 dialog[open]::backdrop { animation: pop-fade 0.35s ease-out both; }
 
-/* 움직임 줄이기를 켠 분께는 효과 없이 바로 보여요 */
-@media (prefers-reduced-motion: reduce) {
-  body.site::before { animation: none; }
-  .site *, .site *::before, .site *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-}
+/* '동작 줄이기'를 켠 기기에서도 같은 효과가 보여요 (사장님 요청) */
