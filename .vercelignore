@@ -1,4 +1,7 @@
 .venv
 tests
+docs
 *.db
 __pycache__
+.pytest_cache
+requirements-dev.txt

@@ -10,6 +10,7 @@
 | `config.py` | 가게 정보 (영업시간, 시술 메뉴, 선생님) — 가게에 맞게 여기만 고치면 돼요 |
 | `app.py` | 서버. 예약 받기, 겹치는 시간 막기, 관리자 로그인 |
 | `database.py` | 예약 장부. 내 컴퓨터에서는 SQLite 파일, 버셀에서는 Postgres(Neon) |
+| `menus.py` | 관리자 화면에서 고친 메뉴·가격·숨김을 `config.py`의 기본 메뉴 위에 적용해요 |
 | `sms.py` | 문자 문구와 발송. 나중에 문자 회사 연결 |
 | `ai_fill.py` | AI 자동 채우기: 통화 내용 글자 → 예약 칸 (Claude) |
 | `call_parse.py` | 기본 채우기 (AI 키가 없을 때): 통화 내용에서 날짜·시간·이름·번호·시술을 찾아요 |
@@ -26,6 +27,9 @@
 | `public/static/review-poster.html` | 카운터에 붙일 리뷰 QR 인쇄 화면 (관리자 로그인 필요) |
 | `public/static/` | 그 밖의 화면 파일 (관리자 화면, 디자인, 글씨체) |
 | `tests/test_app.py` | 자동 검사 |
+| `docs/kakao-alimtalk-templates.md` | 카카오 알림톡 심사용 문구 (심사받은 문구와 같아야 해서 함부로 바꾸지 않아요) |
+| `.env.example` | 버셀에 넣을 환경변수 이름 예시 (진짜 값은 넣지 않아요) |
+| `requirements.txt`, `requirements-dev.txt` | 서버에 필요한 도구 목록 / 자동 검사용 도구 목록 |
 
 ## 첫 화면 정보 바꾸기 (`config.py`)
 
