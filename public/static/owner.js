@@ -301,7 +301,7 @@ $("aiConfirm").addEventListener("click", async () => {
 // ===== 달력 (한 달 전체) =====
 let calMonth = null;      // "2026-12"
 let monthCounts = {};     // 날짜 → 예약 수
-let monthInfo = { today: "", closed_weekday: null };
+let monthInfo = { today: "", closed_weekday: null, closed_dates: {}, designer_off: {} };
 
 function ym(dateStr) { return dateStr.slice(0, 7); }
 function shiftMonth(m, delta) {
@@ -316,7 +316,7 @@ async function loadMonth() {
     const data = await api("/api/owner/month?month=" + calMonth);
     if (data.month !== calMonth) return;
     monthCounts = data.counts || {};
-    monthInfo = { today: data.today, closed_weekday: data.closed_weekday };
+    monthInfo = { today: data.today, closed_weekday: data.closed_weekday, closed_dates: data.closed_dates || {}, designer_off: data.designer_off || {} };
     renderCalendar();
   } catch (e) { /* 장부 쪽 오류 안내로 충분해요 */ }
 }
@@ -347,7 +347,8 @@ function renderCalendar() {
     const date = `${calMonth}-${String(d).padStart(2, "0")}`;
     const dow = new Date(y, m - 1, d).getDay();             // 0=일 … 6=토
     const pyDow = (dow + 6) % 7;                            // 서버 기준 (월=0 … 일=6)
-    const closed = monthInfo.closed_weekday !== null && monthInfo.closed_weekday === pyDow;
+    const closed = (monthInfo.closed_weekday !== null && monthInfo.closed_weekday === pyDow) || date in monthInfo.closed_dates;
+    const vacation = monthInfo.designer_off[date];         // 쉬는 선생님 이름들 (가게는 열려 있어요)
     const n = monthCounts[date] || 0;
     const b = document.createElement("button");
     b.type = "button";
@@ -355,11 +356,12 @@ function renderCalendar() {
       + (date < monthInfo.today ? " past" : "") + (closed ? " closed" : "");
     b.setAttribute("aria-pressed", String(date === ownerDate));
     if (date === ownerDate) pickedGlow(b);  // 새로 고른 날짜만 은은하게
-    b.setAttribute("aria-label", `${m}월 ${d}일 예약 ${n}건` + (closed ? " 휴무" : ""));
+    b.setAttribute("aria-label", `${m}월 ${d}일 예약 ${n}건` + (closed ? " 휴무" : "") + (vacation ? ` ${vacation.join("·")} 휴가` : ""));
     const num = document.createElement("b"); num.textContent = d;
     b.append(num);
     if (n) { const c = document.createElement("span"); c.className = "cal-count"; c.textContent = n + "건"; b.append(c); }
     else if (closed) { const c = document.createElement("span"); c.className = "cal-off"; c.textContent = "휴무"; b.append(c); }
+    else if (vacation) { const c = document.createElement("span"); c.className = "cal-off"; c.textContent = "휴가"; b.append(c); }
     b.addEventListener("click", () => { ownerDate = date; loadLedger(); });
     grid.append(b);
   }
@@ -713,6 +715,93 @@ $("menuRestore").addEventListener("click", async () => {
 // 전화 예약 양식의 메뉴도 새 가격으로 (다시 불러와요)
 function refreshBookingMenu() { if (BookingForm.reload) BookingForm.reload().catch(() => {}); }
 
+// ===== 쉬는 날·휴가 =====
+const WEEK_KO = ["일", "월", "화", "수", "목", "금", "토"];
+function dateKo(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${m}월 ${d}일(${WEEK_KO[new Date(y, m - 1, d).getDay()]})`;
+}
+let offPending = null;   // 예약이 겹쳐서 확인을 기다리는 등록 내용
+function offBody(extra = {}) {
+  return { designer: $("offWho").value, start_date: $("offStart").value, end_date: $("offEnd").value || $("offStart").value,
+    reason: $("offReason").value, ...extra };
+}
+function renderDaysOff(d) {
+  const who = $("offWho");
+  if (d.designers && who.options.length <= 1) {
+    for (const x of d.designers) { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name + " 휴가"; who.append(o); }
+  }
+  const list = d.days_off || [], box = $("offList"); box.replaceChildren();
+  $("offCount").textContent = list.length ? list.length + "건" : "";
+  $("offEmpty").hidden = list.length > 0;
+  for (const o of list) {
+    const row = document.createElement("div"); row.className = "off-row";
+    const days = Math.round((new Date(o.end_date) - new Date(o.start_date)) / 86400000) + 1;
+    const main = document.createElement("div"); main.className = "off-main";
+    const when = document.createElement("b");
+    when.textContent = o.start_date === o.end_date ? dateKo(o.start_date) : `${dateKo(o.start_date)} ~ ${dateKo(o.end_date)} (${days}일)`;
+    const sub = document.createElement("span"); sub.className = "off-sub";
+    sub.textContent = o.designer_name + (o.designer ? " 휴가" : " 휴무") + (o.reason ? " · " + o.reason : "");
+    main.append(when, sub);
+    if (o.booking_count) {
+      const w = document.createElement("span"); w.className = "off-booked";
+      w.textContent = `이 기간에 예약 ${o.booking_count}건이 남아 있어요`; main.append(w);
+    }
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn small ghost"; del.textContent = "지우기";
+    del.addEventListener("click", async () => {
+      if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "정말 지울까요?"; setTimeout(() => { del.dataset.sure = ""; del.textContent = "지우기"; }, 4000); return; }
+      del.disabled = true;
+      try {
+        renderDaysOff(await api(`/api/owner/days-off/${o.id}`, { method: "DELETE" }));
+        showStatus($("offStatus"), "ok", "지웠어요. 그날은 다시 예약을 받아요.");
+        afterDaysOffChange();
+      } catch (e) { del.disabled = false; showStatus($("offStatus"), "err", e.message); }
+    });
+    row.append(main, del); box.append(row);
+  }
+}
+async function loadDaysOff() {
+  try { renderDaysOff(await api("/api/owner/days-off")); }
+  catch (e) { showStatus($("offStatus"), "err", e.message); }
+}
+function afterDaysOffChange() { refreshBookingMenu(); loadMonth(); }   // 달력과 전화 예약 양식의 날짜도 새로 불러와요
+function hideOffWarn() { offPending = null; $("offWarn").hidden = true; $("offSave").hidden = false; }
+async function saveDaysOff(body) {
+  const btn = $("offSave"); btn.disabled = true; $("offWarnYes").disabled = true;
+  try {
+    const r = await fetch("/api/owner/days-off", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) { showLogin(); return; }
+    if (r.status === 409 && data.needs_confirm) {      // 이미 예약이 있어요: 목록을 보여주고 사장님이 정해요
+      offPending = body;
+      $("offStatus").hidden = true;
+      $("offWarnTitle").textContent = `⚠️ 이 기간에 이미 예약이 ${data.conflicts.length}건 있어요`;
+      const ul = $("offWarnList"); ul.replaceChildren();
+      for (const c of data.conflicts) {
+        const li = document.createElement("li");
+        li.textContent = `${c.date_label} ${c.time_label} · ${c.name} · ${c.menu_name} · ${c.designer_name}`; ul.append(li);
+      }
+      $("offWarn").hidden = false; btn.hidden = true;
+      return;
+    }
+    if (!r.ok) throw new Error(data.error || "등록하지 못했어요.");
+    hideOffWarn();
+    renderDaysOff(data);
+    $("offStart").value = ""; $("offEnd").value = ""; $("offReason").value = "";
+    const left = (data.conflicts || []).length;
+    showStatus($("offStatus"), "ok", "쉬는 날로 등록했어요. 손님 예약 화면에서 그날은 고를 수 없어요."
+      + (left ? ` 이미 있던 예약 ${left}건은 그대로예요. 손님께 직접 연락해 주세요.` : ""));
+    afterDaysOffChange();
+  } catch (e) { hideOffWarn(); showStatus($("offStatus"), "err", e.message); }
+  finally { btn.disabled = false; $("offWarnYes").disabled = false; }
+}
+$("offForm").addEventListener("submit", e => { e.preventDefault(); hideOffWarn(); saveDaysOff(offBody()); });
+$("offWarnYes").addEventListener("click", () => { if (offPending) saveDaysOff({ ...offPending, confirm: true }); });
+$("offWarnNo").addEventListener("click", () => { hideOffWarn(); showStatus($("offStatus"), "info", "등록하지 않았어요."); });
+// 입력을 바꾸면 확인 대기는 취소해요 (다른 기간을 확인 없이 등록하는 일이 없게)
+for (const id of ["offWho", "offStart", "offEnd"]) $(id).addEventListener("change", hideOffWarn);
+$("offStart").addEventListener("change", () => { if ($("offEnd").value && $("offEnd").value < $("offStart").value) $("offEnd").value = ""; $("offEnd").min = $("offStart").value; });
+
 // ===== 시작 =====
 (async () => {
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({ owner: false }));
@@ -958,12 +1047,13 @@ $("adminMenuBtn").addEventListener("click", () => adminDrawer.showModal());
 $("adminMenuClose").addEventListener("click", () => adminDrawer.close());
 adminDrawer.addEventListener("click", e => { if (e.target === adminDrawer) adminDrawer.close(); });
 function showView() {
-  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu" }[location.hash] || "main";
+  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
   document.querySelectorAll(".owner-panel").forEach(p => { p.hidden = p.dataset.view !== want; });
   document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
   if (want === "reviews") loadReviews();
   if (want === "home") loadDesigns();
   if (want === "menu") loadMenuAdmin();
+  if (want === "daysoff") loadDaysOff();
   window.scrollTo(0, 0);
 }
 $("sideOut").addEventListener("click", () => $("logoutBtn").click());
@@ -989,7 +1079,7 @@ function moveNavIndicator() {
 }
 // 화면은 아래에서 위로 살짝 올라와요 (메뉴는 제자리)
 function viewIndex() {
-  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu" }[location.hash] || "main";
+  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
   return [...document.querySelectorAll("#sideNavLinks a")].findIndex(a => a.dataset.go === want);
 }
 let shownIndex = viewIndex();

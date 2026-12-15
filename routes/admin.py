@@ -1,7 +1,7 @@
 """관리자 예약 장부: 날짜별 예약, 달력·주간 매출, 새 예약 알림, 전화 예약, 취소·옮기기·노쇼."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import date as date_cls, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 
@@ -11,8 +11,8 @@ import core
 import database
 import sms
 from booking_logic import (BookingError, available_starts, booking_summary, create_booking, free_designer,
-                           open_days, validate_slot)
-from config import SHOP, menu_of
+                           load_days_off, off_busy, open_days, validate_slot)
+from config import SHOP, designer_of, menu_of
 from core import count_events, add_event, purge_if_due
 from routes.admin_auth import owner_required
 from routes.reviews import REVIEW_DAYS
@@ -81,10 +81,23 @@ def api_owner_month():
         rows = conn.fetchall(
             "SELECT date, COUNT(*) AS n FROM bookings WHERE status = 'booked' AND date >= ? AND date <= ? GROUP BY date",
             (month + "-01", month + "-31"))
+        days_off = load_days_off(conn)
     finally:
         conn.close()
+    # 등록한 쉬는 날: 가게 전체는 날짜별 이유, 선생님 휴가는 날짜별 선생님 이름
+    closed_dates, designer_off = {}, {}
+    for o in days_off:
+        d = designer_of(o["designer"]) if o["designer"] else None
+        day = max(o["start_date"], month + "-01")
+        while day <= min(o["end_date"], month + "-31"):
+            if d:
+                designer_off.setdefault(day, []).append(d["name"])
+            else:
+                closed_dates[day] = o["reason"]
+            day = (date_cls.fromisoformat(day) + timedelta(days=1)).isoformat()
     return jsonify(month=month, today=core.now_kst().date().isoformat(),
-                   closed_weekday=SHOP["closed_weekday"], counts={r["date"]: int(r["n"]) for r in rows})
+                   closed_weekday=SHOP["closed_weekday"], counts={r["date"]: int(r["n"]) for r in rows},
+                   closed_dates=closed_dates, designer_off=designer_off)
 
 
 def _week_sales(conn, monday):
@@ -271,9 +284,12 @@ def slots_excluding(conn, menu_id, booking_id):
     rows = conn.fetchall(
         'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\' AND id <> ?',
         (days[0]["date"], days[-1]["date"], booking_id))
+    days_off = load_days_off(conn)
     busy_by_date = {}
     for r in rows:
         busy_by_date.setdefault(r["date"], []).append((r["designer"], r["start"], r["end"]))
+    for d in days:
+        busy_by_date.setdefault(d["date"], []).extend(off_busy(days_off, d["date"]))
     return {d["date"]: available_starts(None, d["date"], menu_id, "any", busy_by_date.get(d["date"], [])) for d in days}
 
 
@@ -312,7 +328,7 @@ def api_owner_move(booking_id):
             raise BookingError("지금 예약과 같아요. 바꿀 날짜·시간을 골라 주세요.")
         others = conn.fetchall(
             'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\' AND id <> ?', (date, b["id"]))
-        busy = [(r["designer"], r["start"], r["end"]) for r in others]
+        busy = [(r["designer"], r["start"], r["end"]) for r in others] + off_busy(load_days_off(conn), date)
         designer = free_designer(busy, b["designer"], start, end) or free_designer(busy, "any", start, end)
         if not designer:
             raise BookingError("그 시간에는 빈 선생님이 없어요. 다른 시간을 골라 주세요.")

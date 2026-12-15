@@ -9,7 +9,7 @@ import ai_review
 import core
 import database
 import sms
-from booking_logic import BookingError, booking_summary, free_designer, validate_slot
+from booking_logic import BookingError, booking_summary, free_designer, load_days_off, off_busy, validate_slot
 from config import SHOP
 from core import (KST, STATIC_DIR, TooManyRequests, add_event, client_key, count_events, lookup_guard, mask_name)
 from routes.reviews import public_review, review_problem, with_photos
@@ -174,7 +174,7 @@ def api_my_change(token):
             raise BookingError("지금 예약과 같은 시간이에요. 다른 시간을 골라 주세요.")
         others = conn.fetchall(
             'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\' AND id <> ?', (date, b["id"]))
-        busy = [(r["designer"], r["start"], r["end"]) for r in others]
+        busy = [(r["designer"], r["start"], r["end"]) for r in others] + off_busy(load_days_off(conn), date)
         # 되도록 같은 선생님으로, 안 되면 빈 선생님으로
         designer = free_designer(busy, b["designer"], start, end) or free_designer(busy, "any", start, end)
         if not designer:

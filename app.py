@@ -9,6 +9,7 @@
   waitlist.py     빈자리 알림         admin_auth.py  관리자 로그인
   admin.py        관리자 예약 장부    admin_content.py  관리자 리뷰·QR
   admin_menu.py   시술 관리           system.py      설정 점검·보안·상태 확인
+  admin_daysoff.py  쉬는 날·휴가 등록
 여러 기능이 같이 쓰는 도구는 core.py(설정·시간·시도 제한)와 booking_logic.py(빈 시간 계산·예약 만들기)에 있어요.
 """
 
@@ -27,7 +28,7 @@ from middleware import RestoreApiPath
 from booking_logic import open_days  # noqa: F401  (자동 검사가 쓰는 이름)
 from config import SHOP, menu_of  # noqa: F401
 from core import KST, STATIC_DIR, fill_missing_codes, now_kst, purge_old_data  # noqa: F401
-from routes import admin, admin_auth, admin_content, admin_menu, booking, designs, my_booking, reviews, system, waitlist
+from routes import (admin, admin_auth, admin_content, admin_daysoff, admin_menu, booking, designs, my_booking, reviews, system, waitlist)
 from routes.my_booking import booking_start_dt  # noqa: F401
 from routes.reviews import REVIEW_PAGE  # noqa: F401
 
@@ -45,7 +46,7 @@ app.config.update(
 )
 
 # 요청 앞뒤에서 도는 규칙(system)을 먼저 붙이고, 그다음 기능들을 붙여요
-for module in (system, booking, my_booking, reviews, designs, waitlist, admin_auth, admin, admin_content, admin_menu):
+for module in (system, booking, my_booking, reviews, designs, waitlist, admin_auth, admin, admin_content, admin_menu, admin_daysoff):
     app.register_blueprint(module.bp)
 
 
