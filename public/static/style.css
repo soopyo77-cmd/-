@@ -488,6 +488,16 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .menu-row.hidden-menu { opacity: 0.6; border-style: dashed; }
 #menuAddBtn { margin-top: 4px; }
 
+/* 쉬는 날·휴가 */
+.off-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.off-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.off-sub { font-size: 0.85rem; color: var(--muted); }
+.off-booked { font-size: 0.85rem; color: var(--bad); font-weight: 700; }
+.off-warn { border: 1px solid var(--bad); background: var(--bad-soft); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.off-warn-title { margin: 0; font-weight: 700; color: var(--bad); }
+.off-warn-list { margin: 0; padding-left: 18px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+
 /* ===== 모든 팝업창: 스프링처럼 부드럽게 (닫기는 popup.js가 data-closing을 붙여요) ===== */
 :root {
   --spring: cubic-bezier(0.2, 1.2, 0.35, 1);   /* 오래된 브라우저용 */

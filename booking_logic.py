@@ -13,18 +13,52 @@ from core import (BOOKING_MAX_PER_HOUR, DATE_RE, PHONE_MAX_PER_HOUR, PHONE_MAX_U
                   phone_key)
 
 
-def open_days():
-    """오늘부터 예약 가능한 날짜 목록."""
+# ===== 쉬는 날·휴가 (관리자가 등록, days_off 표) =====
+# designer가 ''면 가게 전체가 쉬는 날, 선생님 id면 그 선생님만 쉬는 날이에요.
+def load_days_off(conn=None):
+    """오늘 이후에 끝나는 쉬는 날·휴가 목록 (지난 건 빼요)."""
+    today = core.now_kst().date().isoformat()
+    database.init_db()  # 표가 아직 없으면 만들어요 (이미 만들었으면 바로 지나가요)
+    own = conn is None
+    conn = database.connect() if own else conn
+    try:
+        return conn.fetchall(
+            "SELECT id, designer, start_date, end_date, reason FROM days_off WHERE end_date >= ? ORDER BY start_date, id",
+            (today,))
+    finally:
+        if own:
+            conn.close()
+
+
+def shop_off(days_off, date):
+    """그날 가게 전체 쉬는 날이면 그 등록(없으면 None)."""
+    return next((o for o in days_off if not o["designer"] and o["start_date"] <= date <= o["end_date"]), None)
+
+
+def designers_off(days_off, date):
+    """그날 쉬는 선생님 id 목록."""
+    return [o["designer"] for o in days_off if o["designer"] and o["start_date"] <= date <= o["end_date"]]
+
+
+def off_busy(days_off, date):
+    """쉬는 선생님을 '하루 종일 예약 있음'으로 바꿔서, 빈 시간 계산에 그대로 쓰게 해요."""
+    return [(d, 0, 24 * 60) for d in designers_off(days_off, date)]
+
+
+def open_days(conn=None):
+    """오늘부터 예약 가능한 날짜 목록 (쉬는 요일·가게 쉬는 날은 closed=True)."""
     today = core.now_kst().date()
+    days_off = load_days_off(conn)
     days = []
     for i in range(SHOP["booking_days"]):
         d = today + timedelta(days=i)
+        off = shop_off(days_off, d.isoformat())
         days.append({
             "date": d.isoformat(),
             "label": sms.date_label(d.isoformat()),
             "weekday": sms.WEEK[d.weekday()],
             "day": d.day,
-            "closed": d.weekday() == SHOP["closed_weekday"],
+            "closed": d.weekday() == SHOP["closed_weekday"] or bool(off),
         })
     return days
 
@@ -33,7 +67,7 @@ def open_days():
 def busy_ranges(conn, date):
     rows = conn.fetchall(
         'SELECT designer, start, "end" FROM bookings WHERE date = ? AND status = \'booked\'', (date,))
-    return [(r["designer"], r["start"], r["end"]) for r in rows]
+    return [(r["designer"], r["start"], r["end"]) for r in rows] + off_busy(load_days_off(conn), date)
 
 
 def free_designer(busy, wanted, start, end):

@@ -269,3 +269,13 @@ def add_extra_tables(db):
         notified_at TEXT
     )""")
     db.conn.execute("CREATE INDEX IF NOT EXISTS idx_waitlist_date ON waitlist(date, status)")
+    # 쉬는 날·휴가: 관리자가 등록. designer가 ''면 가게 전체, 선생님 id면 그 선생님만. 날짜는 start_date~end_date (둘 다 포함)
+    db.conn.execute(f"""CREATE TABLE IF NOT EXISTS days_off (
+        id          {idcol},
+        designer    TEXT    NOT NULL DEFAULT '',
+        start_date  TEXT    NOT NULL,
+        end_date    TEXT    NOT NULL,
+        reason      TEXT    NOT NULL DEFAULT '',
+        created_at  TEXT    NOT NULL
+    )""")
+    db.conn.execute("CREATE INDEX IF NOT EXISTS idx_days_off_end ON days_off(end_date)")

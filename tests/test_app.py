@@ -27,7 +27,7 @@ def load_app(monkeypatch, tmp_path):
     if pg:
         database.init_db()
         db = database.connect()
-        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos, booking_changes, menu_settings, waitlist RESTART IDENTITY")
+        db.execute("TRUNCATE bookings, messages, rate_events, reviews, review_photos, design_photos, booking_changes, menu_settings, waitlist, days_off RESTART IDENTITY")
         db.close()
     import app as app_module
     return importlib.reload(app_module)

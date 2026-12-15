@@ -9,7 +9,7 @@ import database
 import menus
 import sms
 from booking_logic import (BookingError, available_starts, booking_summary, busy_ranges, create_booking,
-                           free_designer, open_days)
+                           free_designer, load_days_off, off_busy, open_days)
 from config import DESIGNERS, SHOP, designer_of, menu_of
 from core import STATIC_DIR
 
@@ -101,11 +101,14 @@ def api_availability_all():
             'SELECT date, designer, start, "end" FROM bookings WHERE date >= ? AND date <= ? AND status = \'booked\''
             + (" AND (token IS NULL OR token <> ?)" if len(change) >= 10 else ""),
             (days[0]["date"], days[-1]["date"]) + ((change,) if len(change) >= 10 else ()))
+        days_off = load_days_off(conn)
     finally:
         conn.close()
     busy_by_date = {}
     for r in rows:
         busy_by_date.setdefault(r["date"], []).append((r["designer"], r["start"], r["end"]))
+    for d in days:  # 쉬는 선생님은 그날 하루 종일 예약이 있는 것처럼 봐요
+        busy_by_date.setdefault(d["date"], []).extend(off_busy(days_off, d["date"]))
     result = {d["date"]: available_starts(None, d["date"], menu_id, designer, busy_by_date.get(d["date"], []))
               for d in days}
     return jsonify(days=result)

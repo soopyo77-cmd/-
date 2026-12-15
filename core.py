@@ -127,6 +127,7 @@ def purge_old_data(conn):
     # 빈자리 알림 신청은 그 날짜가 지나면 필요 없으니 바로 지워요 (보낸 빈자리 문자 기록도 같이)
     today = now_kst().date().isoformat()
     conn.execute("DELETE FROM waitlist WHERE date < ?", (today,))
+    conn.execute("DELETE FROM days_off WHERE end_date < ?", (today,))  # 지난 쉬는 날은 필요 없어요
     conn.execute("DELETE FROM messages WHERE booking_id = 0 AND sent_at < ?", (today,))
     return int(old["n"]) if old else 0
 
