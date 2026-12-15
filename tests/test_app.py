@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from datetime import timedelta
 
 import pytest
@@ -240,7 +241,7 @@ def test_today_times_from_morning(client, monkeypatch):
     from datetime import datetime
     am = client.app_module
     morning = datetime.now(am.KST).replace(hour=9, minute=0, second=0, microsecond=0)
-    monkeypatch.setattr(am, "now_kst", lambda: morning)
+    monkeypatch.setattr(am.core, "now_kst", lambda: morning)
     today = morning.date().isoformat()
     times = [t["start"] for t in client.get("/api/today").get_json()["times"]]
     assert times[0] == 10 * 60
@@ -309,7 +310,7 @@ def test_availability_all_matches_single_day(client):
 
 def test_login_locks_after_5_wrong_passwords(client, monkeypatch):
     """비밀번호를 5번 틀리면 15분 동안 맞는 비밀번호로도 로그인이 안 돼요."""
-    monkeypatch.setattr(client.app_module.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     for _ in range(5):
         assert client.post("/api/owner/login", json={"password": "wrong"}).status_code == 401
     r = client.post("/api/owner/login", json={"password": "practice1234"})
@@ -317,7 +318,7 @@ def test_login_locks_after_5_wrong_passwords(client, monkeypatch):
 
 
 def test_successful_login_resets_fail_count(client, monkeypatch):
-    monkeypatch.setattr(client.app_module.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     for _ in range(4):
         client.post("/api/owner/login", json={"password": "wrong"})
     assert login(client).status_code == 200
@@ -383,7 +384,7 @@ def test_old_customer_data_is_deleted_after_3_months(client):
 
 def test_cron_purge_requires_secret_on_server(client, monkeypatch):
     am = client.app_module
-    monkeypatch.setattr(am, "ON_SERVER", True)
+    monkeypatch.setattr(am.core, "ON_SERVER", True)
     monkeypatch.delenv("CRON_SECRET", raising=False)
     assert client.get("/api/cron/purge").status_code == 403
     monkeypatch.setenv("CRON_SECRET", "s3cret-value")
@@ -511,17 +512,17 @@ def test_new_bookings_feed(client):
 
 def test_login_expires_after_12_hours_unless_remembered(client, monkeypatch):
     am = client.app_module
-    real_time = am.time.time
+    real_time = time.time
     login(client)
     assert client.get("/api/owner/me").get_json()["owner"] is True
-    monkeypatch.setattr(am.time, "time", lambda: real_time() + 13 * 3600)
+    monkeypatch.setattr(time, "time", lambda: real_time() + 13 * 3600)
     assert client.get("/api/owner/me").get_json()["owner"] is False
     assert client.get("/api/owner/bookings").status_code == 401
-    monkeypatch.setattr(am.time, "time", real_time)
+    monkeypatch.setattr(time, "time", real_time)
     assert client.post("/api/owner/login", json={"password": "practice1234", "remember": True}).get_json()["remember"]
-    monkeypatch.setattr(am.time, "time", lambda: real_time() + 29 * 24 * 3600)
+    monkeypatch.setattr(time, "time", lambda: real_time() + 29 * 24 * 3600)
     assert client.get("/api/owner/me").get_json()["owner"] is True
-    monkeypatch.setattr(am.time, "time", lambda: real_time() + 31 * 24 * 3600)
+    monkeypatch.setattr(time, "time", lambda: real_time() + 31 * 24 * 3600)
     assert client.get("/api/owner/me").get_json()["owner"] is False
 
 
@@ -706,7 +707,7 @@ def test_ai_parse_error_message(client, monkeypatch):
 def test_ai_parse_rate_limit(client, monkeypatch):
     m = client.app_module
     fake_ai(monkeypatch, m, ai_answer())
-    monkeypatch.setattr(m, "AI_MAX_PER_HOUR", 2)
+    monkeypatch.setattr(m.admin, "AI_MAX_PER_HOUR", 2)
     login(client)
     codes = [client.post("/api/owner/parse", json={"text": "내일"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
@@ -867,7 +868,7 @@ def test_review_allowed_once_treatment_started(client, monkeypatch):
     am = client.app_module
     client.get("/api/config")
     now = datetime.now(am.KST).replace(hour=14, minute=30, second=0, microsecond=0)
-    monkeypatch.setattr(am, "now_kst", lambda: now)
+    monkeypatch.setattr(am.core, "now_kst", lambda: now)
     started = past_booking(am, token="tok_started_today_1", days_ago=0, start=14 * 60, end=15 * 60)
     later = past_booking(am, token="tok_later_today_01", days_ago=0, start=16 * 60, end=17 * 60)
     assert client.post("/api/reviews", json={"agree": True, "token": started, "rating": 5, "text": "방금 끝났어요"}).status_code == 200
@@ -1151,7 +1152,7 @@ def test_owner_design_photos_and_home_slides(client):
         assert max(im.size) == 1280 and not im.getexif()
 
     owner = client.get("/api/owner/designs").get_json()
-    assert len(owner["designs"]) == 2 and owner["max"] == am.DESIGN_MAX
+    assert len(owner["designs"]) == 2 and owner["max"] == am.designs.DESIGN_MAX
     assert client.delete(f"/api/owner/designs/{slides[0]['id']}").status_code == 200
     assert client.get(slides[0]["url"]).status_code == 404
     assert [s["kind"] for s in client.get("/api/designs").get_json()["slides"]] == ["design", "review"]
@@ -1159,7 +1160,7 @@ def test_owner_design_photos_and_home_slides(client):
 
 def test_design_photo_limit(client, monkeypatch):
     am = client.app_module
-    monkeypatch.setattr(am, "DESIGN_MAX", 2)
+    monkeypatch.setattr(am.designs, "DESIGN_MAX", 2)
     login(client)
     small = jpeg_with_gps((200, 200))
     assert post_design(client, small).status_code == 200
@@ -1235,7 +1236,7 @@ def test_no_self_change_close_to_start(client, monkeypatch):
     token = make_future(client)
     b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
     start = am.booking_start_dt({"date": days_ahead(am, 2), "start": 14 * 60})
-    monkeypatch.setattr(am, "now_kst", lambda: start - timedelta(hours=2))
+    monkeypatch.setattr(am.core, "now_kst", lambda: start - timedelta(hours=2))
     b = client.get(f"/api/my/{token}").get_json()["bookings"][0]
     assert b["can_change"] is False and "3시간 전" in b["change_note"]
     r = client.post(f"/api/my/{token}/cancel")
@@ -1298,7 +1299,7 @@ def test_noshow_mark_and_count(client, monkeypatch):
     first = rows[0]
     assert client.post(f"/api/owner/bookings/{first['id']}/noshow", json={"on": True}).status_code == 400  # 아직 시간 전
     later = am.now_kst() + timedelta(days=10)
-    monkeypatch.setattr(am, "now_kst", lambda: later)
+    monkeypatch.setattr(am.core, "now_kst", lambda: later)
     assert client.post(f"/api/owner/bookings/{first['id']}/noshow", json={"on": True}).status_code == 200
     rows = client.get(f"/api/owner/bookings?date={day}").get_json()["bookings"]
     other = [b for b in rows if b["id"] != first["id"]][0]

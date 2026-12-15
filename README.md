@@ -8,7 +8,17 @@
 | 파일 | 하는 일 |
 |---|---|
 | `config.py` | 가게 정보 (영업시간, 시술 메뉴, 선생님) — 가게에 맞게 여기만 고치면 돼요 |
-| `app.py` | 서버. 예약 받기, 겹치는 시간 막기, 관리자 로그인 |
+| `app.py` | 서버의 입구. 아래 기능 파일들을 한데 붙여서 서버를 만들어요 |
+| `core.py` | 여러 기능이 같이 쓰는 기본 도구: 환경 설정, 한국 시간, 너무 자주 하는 시도 막기, 오래된 정보 지우기 |
+| `booking_logic.py` | 예약 계산: 예약 가능한 날짜, 빈 시간 찾기, 겹치는 시간 막기, 예약 저장 |
+| `middleware.py` | 버셀이 바꿔 보낸 주소를 원래 주소로 되돌리는 도구 |
+| `routes/booking.py` | 손님 예약 (첫 화면, 가게 정보, 빈 시간, 예약 만들기) |
+| `routes/my_booking.py` | 내 예약 확인, 직접 변경·취소 |
+| `routes/reviews.py` / `routes/designs.py` | 리뷰 / 디자인 사진 슬라이드 |
+| `routes/waitlist.py` | 빈자리 알림 |
+| `routes/admin_auth.py` | 관리자 로그인 |
+| `routes/admin.py` / `routes/admin_content.py` / `routes/admin_menu.py` | 관리자 예약 장부 / 리뷰·QR 관리 / 시술 메뉴 관리 |
+| `routes/system.py` | 설정 점검, 보안 머리말, 다른 사이트 요청 막기, 매일 밤 정리, 상태 확인 |
 | `database.py` | 예약 장부. 내 컴퓨터에서는 SQLite 파일, 버셀에서는 Postgres(Neon) |
 | `menus.py` | 관리자 화면에서 고친 메뉴·가격·숨김을 `config.py`의 기본 메뉴 위에 적용해요 |
 | `sms.py` | 문자 문구와 발송. 나중에 문자 회사 연결 |
