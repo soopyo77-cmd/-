@@ -199,7 +199,7 @@
     <div class="page-head"><p>동탄호수점 관리자</p><h1>쉬는 날·휴가</h1></div>
     <section class="step">
       <h2>쉬는 날 등록</h2>
-      <p class="hint">등록한 날은 손님 예약 화면에서 고를 수 없어요. 여러 날(예: 추석 연휴)도 한 번에 등록하고, 선생님 한 명만 쉬는 휴가도 등록할 수 있어요. 그날 이미 들어온 예약은 그대로 남아요.</p>
+      <p class="hint">등록한 날은 손님 예약 화면에서 고를 수 없어요. 여러 날(예: 추석 연휴)도 한 번에 등록하고, 선생님 한 명만 쉬는 휴가도 등록할 수 있어요. 그날 이미 들어온 예약이 있으면 함께 취소할지 물어봐요.</p>
       <form id="offForm" class="col">
         <label class="field"><span>누가 쉬나요</span><select id="offWho"><option value="">가게 전체 (휴무)</option></select></label>
         <div class="two">
@@ -211,10 +211,11 @@
         <div class="off-warn" id="offWarn" role="alert" hidden>
           <p class="off-warn-title" id="offWarnTitle"></p>
           <ul class="off-warn-list" id="offWarnList"></ul>
-          <p class="hint">예약은 자동으로 취소되지 않아요. 등록하면 새 예약만 막혀요. 이미 예약한 손님께는 직접 연락해 주세요.</p>
+          <p class="hint">예약은 자동으로 취소되지 않아요. 아래에서 고른 경우에만 취소돼요. "함께 취소"를 고르면 손님께 취소 문자가 가요(지금은 연습 모드라 기록만 남아요). "쉬는 날만 등록"을 고르면 예약은 그대로 남고, 이미 예약한 손님께는 직접 연락해 주세요.</p>
           <div class="row-btns">
             <button class="btn ghost" id="offWarnNo" type="button">등록하지 않기</button>
-            <button class="btn" id="offWarnYes" type="button">그래도 등록</button>
+            <button class="btn ghost" id="offWarnYes" type="button">쉬는 날만 등록 (예약 유지)</button>
+            <button class="btn" id="offWarnCancel" type="button">예약도 함께 취소</button>
           </div>
         </div>
         <button class="btn" id="offSave" type="submit">쉬는 날로 등록</button>

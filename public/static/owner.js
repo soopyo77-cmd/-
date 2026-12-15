@@ -721,7 +721,7 @@ function dateKo(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return `${m}월 ${d}일(${WEEK_KO[new Date(y, m - 1, d).getDay()]})`;
 }
-let offPending = null;   // 예약이 겹쳐서 확인을 기다리는 등록 내용
+let offPending = null;   // 예약이 겹쳐서 확인을 기다리는 등록 내용 (body는 보낼 내용, ids는 확인창에 보여준 예약 번호)
 function offBody(extra = {}) {
   return { designer: $("offWho").value, start_date: $("offStart").value, end_date: $("offEnd").value || $("offStart").value,
     reason: $("offReason").value, ...extra };
@@ -765,17 +765,18 @@ async function loadDaysOff() {
   catch (e) { showStatus($("offStatus"), "err", e.message); }
 }
 function afterDaysOffChange() { refreshBookingMenu(); loadMonth(); }   // 달력과 전화 예약 양식의 날짜도 새로 불러와요
-function hideOffWarn() { offPending = null; $("offWarn").hidden = true; $("offSave").hidden = false; }
+function hideOffWarn() { offPending = null; resetCancelBtn(); $("offWarn").hidden = true; $("offSave").hidden = false; }
 async function saveDaysOff(body) {
-  const btn = $("offSave"); btn.disabled = true; $("offWarnYes").disabled = true;
+  const btn = $("offSave"); btn.disabled = true; $("offWarnYes").disabled = true; $("offWarnCancel").disabled = true;
   try {
     const r = await fetch("/api/owner/days-off", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (r.status === 401) { showLogin(); return; }
     if (r.status === 409 && data.needs_confirm) {      // 이미 예약이 있어요: 목록을 보여주고 사장님이 정해요
-      offPending = body;
+      offPending = { body, ids: data.conflicts.map(c => c.id) };
       $("offStatus").hidden = true;
-      $("offWarnTitle").textContent = `⚠️ 이 기간에 이미 예약이 ${data.conflicts.length}건 있어요`;
+      $("offWarnTitle").textContent = `⚠️ 이 날 예약 ${data.conflicts.length}건이 있어요. 함께 취소할까요?`;
+      resetCancelBtn();
       const ul = $("offWarnList"); ul.replaceChildren();
       for (const c of data.conflicts) {
         const li = document.createElement("li");
@@ -788,15 +789,30 @@ async function saveDaysOff(body) {
     hideOffWarn();
     renderDaysOff(data);
     $("offStart").value = ""; $("offEnd").value = ""; $("offReason").value = "";
-    const left = (data.conflicts || []).length;
+    const left = (data.conflicts || []).length, gone = data.canceled || 0;
     showStatus($("offStatus"), "ok", "쉬는 날로 등록했어요. 손님 예약 화면에서 그날은 고를 수 없어요."
+      + (gone ? ` 예약 ${gone}건은 취소했고 손님께 취소 문자를 남겼어요.` : "")
       + (left ? ` 이미 있던 예약 ${left}건은 그대로예요. 손님께 직접 연락해 주세요.` : ""));
     afterDaysOffChange();
   } catch (e) { hideOffWarn(); showStatus($("offStatus"), "err", e.message); }
-  finally { btn.disabled = false; $("offWarnYes").disabled = false; }
+  finally { btn.disabled = false; $("offWarnYes").disabled = false; $("offWarnCancel").disabled = false; }
 }
 $("offForm").addEventListener("submit", e => { e.preventDefault(); hideOffWarn(); saveDaysOff(offBody()); });
-$("offWarnYes").addEventListener("click", () => { if (offPending) saveDaysOff({ ...offPending, confirm: true }); });
+// 예약은 그대로 두고 쉬는 날만 등록
+$("offWarnYes").addEventListener("click", () => { if (offPending) saveDaysOff({ ...offPending.body, confirm: true }); });
+// 예약도 함께 취소: 한 번 더 눌러야 해요 (잘못 눌러도 바로 취소되지 않게)
+let cancelSureTimer = null;
+function resetCancelBtn() { clearTimeout(cancelSureTimer); const b = $("offWarnCancel"); b.dataset.sure = ""; b.textContent = "예약도 함께 취소"; }
+$("offWarnCancel").addEventListener("click", () => {
+  if (!offPending) return;
+  const b = $("offWarnCancel");
+  if (b.dataset.sure !== "1") {
+    b.dataset.sure = "1"; b.textContent = `정말 ${offPending.ids.length}건 취소할까요?`;
+    cancelSureTimer = setTimeout(resetCancelBtn, 5000); return;
+  }
+  resetCancelBtn();
+  saveDaysOff({ ...offPending.body, confirm: true, cancel_ids: offPending.ids });
+});
 $("offWarnNo").addEventListener("click", () => { hideOffWarn(); showStatus($("offStatus"), "info", "등록하지 않았어요."); });
 // 입력을 바꾸면 확인 대기는 취소해요 (다른 기간을 확인 없이 등록하는 일이 없게)
 for (const id of ["offWho", "offStart", "offEnd"]) $(id).addEventListener("change", hideOffWarn);
