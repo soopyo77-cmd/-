@@ -189,3 +189,75 @@ def test_old_days_off_are_purged(client):
     am.purge_old_data(db)
     assert db.fetchall("SELECT id FROM days_off") == []
     db.close()
+
+
+def sms_kinds(am, bid):
+    db = am.database.connect()
+    try:
+        return [r["kind"] for r in db.fetchall("SELECT kind FROM messages WHERE booking_id = ?", (bid,))]
+    finally:
+        db.close()
+
+
+def _two_bookings(client, am):
+    client.post("/api/bookings", json=booking(am, date=day(am, 4), designer="suah"))
+    client.post("/api/bookings", json=booking(am, date=day(am, 4), designer="harin", start=16 * 60, name="두번째"))
+    login(client)
+    return client.get(f"/api/owner/bookings?date={day(am, 4)}").get_json()["bookings"]
+
+
+def test_cancel_ids_cancels_only_after_confirm_and_logs_sms(client):
+    am = client.app_module
+    rows = _two_bookings(client, am)
+    ids = [b["id"] for b in rows]
+    # 확인 전에는 아무것도 취소되지 않아요 (cancel_ids만 보내도 confirm 없이는 409)
+    r = add_off(client, cancel_ids=ids)
+    assert r.status_code == 409
+    assert all(b["status"] == "booked" for b in client.get(f"/api/owner/bookings?date={day(am, 4)}").get_json()["bookings"])
+    assert client.get("/api/owner/days-off").get_json()["days_off"] == []
+    # 확인 + 취소 선택
+    r = add_off(client, confirm=True, cancel_ids=ids)
+    assert r.status_code == 201 and r.get_json()["canceled"] == 2 and r.get_json()["conflicts"] == []
+    after = client.get(f"/api/owner/bookings?date={day(am, 4)}").get_json()["bookings"]
+    assert all(b["status"] == "canceled" for b in after)
+    assert all("cancel" in sms_kinds(am, i) for i in ids)       # 문자는 연습 모드 기록만
+    assert client.get("/api/owner/days-off").get_json()["days_off"][0]["booking_count"] == 0
+
+
+def test_confirm_without_cancel_ids_keeps_bookings(client):
+    am = client.app_module
+    rows = _two_bookings(client, am)
+    r = add_off(client, confirm=True)
+    assert r.status_code == 201 and r.get_json()["canceled"] == 0
+    assert all(b["status"] == "booked" for b in client.get(f"/api/owner/bookings?date={day(am, 4)}").get_json()["bookings"])
+    assert all("cancel" not in sms_kinds(am, b["id"]) for b in rows)
+
+
+def test_cancel_ids_only_cancels_listed_bookings(client):
+    am = client.app_module
+    rows = _two_bookings(client, am)
+    r = add_off(client, confirm=True, cancel_ids=[rows[0]["id"]])
+    assert r.status_code == 201 and r.get_json()["canceled"] == 1 and len(r.get_json()["conflicts"]) == 1
+    status = {b["id"]: b["status"] for b in client.get(f"/api/owner/bookings?date={day(am, 4)}").get_json()["bookings"]}
+    assert status[rows[0]["id"]] == "canceled" and status[rows[1]["id"]] == "booked"
+
+
+def test_cancel_ids_ignores_bookings_outside_range_or_designer(client):
+    am = client.app_module
+    client.post("/api/bookings", json=booking(am, date=day(am, 4), designer="harin"))
+    client.post("/api/bookings", json=booking(am, date=day(am, 8), designer="suah", phone="010-9999-0000"))
+    login(client)
+    ids = [b["id"] for d in (4, 8) for b in client.get(f"/api/owner/bookings?date={day(am, d)}").get_json()["bookings"]]
+    # 수아 휴가(3~5일)에 하린 예약·기간 밖 예약 번호를 섞어 보내도 취소되지 않아요
+    r = add_off(client, designer="suah", confirm=True, cancel_ids=ids)
+    assert r.status_code == 201 and r.get_json()["canceled"] == 0
+    for d in (4, 8):
+        assert all(b["status"] == "booked" for b in client.get(f"/api/owner/bookings?date={day(am, d)}").get_json()["bookings"])
+
+
+def test_bad_cancel_ids_rejected_and_nothing_saved(client):
+    am = client.app_module
+    _two_bookings(client, am)
+    assert add_off(client, confirm=True, cancel_ids="all").status_code == 400
+    assert add_off(client, confirm=True, cancel_ids=["1"]).status_code == 400
+    assert client.get("/api/owner/days-off").get_json()["days_off"] == []
