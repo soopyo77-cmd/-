@@ -184,7 +184,7 @@ let aiFields = null;      // 확인창에 띄운 예약 내용
 
 // AI 키가 없어도 기본 채우기(날짜·시간·이름·번호·시술 찾기)로 예약 칸을 채워요
 let aiOn = false;
-const AUTO_LABEL = "✨ 예약 칸 채우기";
+const AUTO_LABEL = "예약 칸 채우기";
 async function refreshAi() {
   const me = await fetch("/api/owner/me").then(r => r.json()).catch(() => ({}));
   aiOn = !!me.ai;
@@ -227,7 +227,7 @@ async function fillFromText(fromMic) {
     if (aiStartTaken !== null) notes.push(`${hhmmLabel(aiStartTaken)}은 이미 예약이 있거나 시술이 영업시간 안에 안 끝나서 비워뒀어요.`);
     notes.push("나머지 칸은 채워뒀어요. 확인 후 동의 체크하고 [예약하기]를 눌러 주세요.");
     if (fromMic) notes.unshift("받아 적은 내용으로 예약 칸을 채웠어요.");
-    showStatus(status, "info", "✨ " + notes.join(" "));
+    showStatus(status, "info", "" + notes.join(" "));
     $("formBox").hidden = false;
     $("formBox").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
@@ -287,7 +287,7 @@ $("aiConfirm").addEventListener("click", async () => {
     closeForm();
     $("callText").value = "";
     showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
-    showStatus($("voiceStatus"), "ok", `✨ ${result.booking.date_label} ${result.booking.time_label} 예약을 잡았어요.`);
+    showStatus($("voiceStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 잡았어요.`);
     loadLedger();
   } catch (err) {
     showStatus($("aiDialogStatus"), "err", err.message + " [고치기]를 눌러 직접 바꿔 주세요.");

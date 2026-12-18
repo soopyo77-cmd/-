@@ -26,7 +26,7 @@ window.ReviewPhotos = (() => {
   function picker() {
     const el = document.createElement("div"); el.className = "rv-photo-pick";
     const head = document.createElement("p"); head.className = "rv-photo-title";
-    head.append("📷 사진 ");
+    head.append("사진 ");
     const sub = document.createElement("span"); sub.textContent = `선택 · 최대 ${MAX}장`; head.append(sub);
     const row = document.createElement("div"); row.className = "rv-photo-row";
     const input = document.createElement("input"); input.type = "file"; input.accept = "image/*"; input.multiple = true; input.hidden = true;

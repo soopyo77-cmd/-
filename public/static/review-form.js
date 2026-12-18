@@ -34,10 +34,10 @@ window.ReviewForm = (() => {
     const what = document.createElement("p"); what.className = "rv-menu";
     if (menuName) { const b = document.createElement("b"); b.textContent = menuName; what.append("받은 시술 ", b); }
 
-    // ✨ 터치로 쓰기: 좋았던 점을 누르고 [AI로 후기 작성하기]
+    // 터치로 쓰기: 좋았던 점을 누르고 [AI로 후기 작성하기]
     const assist = document.createElement("div"); assist.className = "rv-assist";
     const at = document.createElement("p"); at.className = "rv-assist-title";
-    at.append("✨ 터치로 쓰기 ");
+    at.append("터치로 쓰기 ");
     const ats = document.createElement("span"); ats.textContent = "좋았던 점을 누르면 후기를 써 드려요"; at.append(ats);
     const chips = document.createElement("div"); chips.className = "chips rv-points";
     const liked = new Set();
@@ -52,7 +52,7 @@ window.ReviewForm = (() => {
     }
     const extra = document.createElement("input"); extra.className = "rv-extra"; extra.maxLength = 100;
     extra.placeholder = "한마디 더 (선택)"; extra.setAttribute("aria-label", "한마디 더 (선택)");
-    const make = document.createElement("button"); make.type = "button"; make.className = "btn ghost"; make.textContent = "✨ AI로 후기 작성하기";
+    const make = document.createElement("button"); make.type = "button"; make.className = "btn ghost"; make.textContent = "AI로 후기 작성하기";
     const aStatus = document.createElement("div"); aStatus.className = "status"; aStatus.hidden = true;
     let lastDraft = "", armed = false;
     make.addEventListener("click", async () => {
@@ -70,7 +70,7 @@ window.ReviewForm = (() => {
         showStatus(aStatus, "ok", "후기를 작성했어요. 내 느낌과 다른 부분은 아래에서 고쳐 주세요.");
       } catch (err) {
         showStatus(aStatus, "err", err instanceof TypeError ? "인터넷 연결을 확인하고 다시 시도해 주세요." : err.message);
-      } finally { make.disabled = false; make.textContent = "✨ AI로 후기 작성하기"; }
+      } finally { make.disabled = false; make.textContent = "AI로 후기 작성하기"; }
     });
     assist.append(at, chips, extra, make, aStatus);
 
@@ -139,7 +139,7 @@ window.ReviewForm = (() => {
   function naverBox(text, url) {
     if (!url || !url.startsWith("https://")) return null;
     const box = document.createElement("div"); box.className = "naver-box";
-    const t = document.createElement("p"); t.className = "naver-title"; t.textContent = "네이버에도 남겨 주시면 큰 힘이 돼요 🙏";
+    const t = document.createElement("p"); t.className = "naver-title"; t.textContent = "네이버에도 남겨 주시면 큰 힘이 돼요 ";
     const d = document.createElement("p"); d.className = "hint";
     d.textContent = "버튼을 누르면 방금 쓴 글이 복사돼요. 네이버에서 영수증 인증 후 붙여넣기만 하면 끝이에요.";
     const a = document.createElement("a"); a.className = "btn naver-btn"; a.href = url; a.target = "_blank"; a.rel = "noopener";

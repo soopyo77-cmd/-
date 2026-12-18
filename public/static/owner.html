@@ -8,15 +8,13 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>티앤리 동탄호수점 관리자</title>
-<link rel="preload" href="/static/fonts/nanumsquareround/NanumSquareRoundEB.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/cormorant/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fonts/pretendard/pretendardvariable-dynamic-subset.css">
-<link rel="stylesheet" href="/static/fonts/nanumsquareround/nanumsquareround.css">
 <link rel="stylesheet" href="/static/fonts/cormorant/cormorant.css">
+<link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/site.css">
-<link rel="stylesheet" href="/static/theme.css">
-<link rel="stylesheet" href="/static/trend.css">
+<link rel="stylesheet" href="/static/skin.css">
 <script src="/static/vt.js"></script>
 <link rel="manifest" href="/static/owner.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
@@ -47,7 +45,7 @@
   <header class="logo-block login-logo" id="loginLogo" hidden>
     <p class="logo" aria-label="Tanry 티앤리">TANRY</p>
     <span class="logo-line" aria-hidden="true"></span>
-    <p class="logo-sub">Nail · Eyelashes · Waxing</p>
+    <p class="logo-sub">Nail · Lash · Wax</p>
   </header>
 
   <!-- 로그인 -->
@@ -85,7 +83,7 @@
       </label>
       <div class="row-btns">
         <button class="btn ghost" id="openForm" type="button">📞 전화 예약 입력하기</button>
-        <button class="btn" id="autoBtn" type="button">✨ 예약 칸 채우기</button>
+        <button class="btn" id="autoBtn" type="button">예약 칸 채우기</button>
       </div>
       <div class="status" id="voiceStatus" hidden></div>
     </section>
@@ -307,7 +305,7 @@
 </dialog>
 
 <dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiDialogTitle">
-  <h2 id="aiDialogTitle">✨ 이 예약을 잡을까요?</h2>
+  <h2 id="aiDialogTitle">이 예약을 잡을까요?</h2>
   <dl class="summary" id="aiSummary"></dl>
   <label class="check"><input type="checkbox" id="aiAgree" checked><span>전화로 손님에게 이름·번호 수집과 예약 문자 수신 동의를 받았어요.</span></label>
   <div class="status" id="aiDialogStatus" hidden></div>
