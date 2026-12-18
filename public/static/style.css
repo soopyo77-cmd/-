@@ -1,39 +1,4 @@
-/* 티앤리 공통 디자인 — 색은 모두 여기 토큰에서 가져와요 */
-:root {
-  /* 누드 핑크 & 로즈골드 */
-  --bg: #f9f0ec;          /* 연한 누드 핑크 바탕 */
-  --paper: #fffcfa;       /* 크림 화이트 (칸·카드) */
-  --fg: #3b2a2f;          /* 진한 코코아 글씨 */
-  --muted: #8a7277;
-  --line: #eddcd6;
-  --accent: #a05462;      /* 로즈 (글씨로 써도 잘 읽히는 진하기) */
-  --accent-soft: #f7e4e0;
-  --rose-1: #c98b8f;      /* 로즈골드 그라데이션 밝은 쪽 */
-  --rose-2: #9b4f5e;      /* 진한 쪽 */
-  --gold: #c6a17f;        /* 장식용 샴페인 골드 (선·반짝이) */
-  --glow: #f3d9d2;        /* 위쪽 은은한 빛 */
-  --btn-1: #c4848a;       /* 버튼 그라데이션 (흰 글씨가 잘 보이는 진하기) */
-  --btn-2: #964a59;
-  --ok: #2e7d58;
-  --ok-soft: #e1f2e8;
-  --bad: #b3261e;
-  --bad-soft: #fbe5e3;
-  --bubble: #efe5e2;
-  /* 둥근 제목 글씨: 나눔스퀘어라운드 / 본문 글씨: 프리텐다드 (요즘 웹사이트에서 가장 많이 쓰는 글꼴) */
-  --round: "NanumSquareRound", "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --body: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-  --serif: "Cormorant Garamond", "Times New Roman", serif;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1416; --paper: #261c1f; --fg: #f4e8e5; --muted: #b8a1a5; --line: #3c2d31;
-    --accent: #e7a9a9; --accent-soft: #3a2629; --rose-1: #e9b8b0; --rose-2: #b9707a; --gold: #c9a684; --glow: #3a2427; --btn-1: #b9737d; --btn-2: #87404f;
-    --ok: #74d3a3; --ok-soft: #173327;
-    --bad: #f2a29b; --bad-soft: #3d1d1a; --bubble: #33272a;
-    color-scheme: dark;
-  }
-}
+/* 티앤리 공통 레이아웃 — 색·글씨·모서리·움직임 값은 tokens.css에 있어요 */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -497,48 +462,3 @@ dialog.scan-dialog[open] { display: flex; flex-direction: column; }
 .off-warn { border: 1px solid var(--bad); background: var(--bad-soft); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .off-warn-title { margin: 0; font-weight: 700; color: var(--bad); }
 .off-warn-list { margin: 0; padding-left: 18px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
-
-/* ===== 모든 팝업창: 스프링처럼 부드럽게 (닫기는 popup.js가 data-closing을 붙여요) ===== */
-:root {
-  --spring: cubic-bezier(0.2, 1.2, 0.35, 1);   /* 오래된 브라우저용 */
-  --smooth: cubic-bezier(0.22, 1, 0.36, 1);
-}
-@supports (animation-timing-function: linear(0, 1)) {
-  :root { --spring: linear(0, 0.0327, 0.116, 0.2302, 0.3596, 0.4917, 0.6176, 0.7312, 0.8291, 0.9097, 0.9728, 1.0196, 1.0519, 1.0717, 1.0815, 1.0834, 1.0796, 1.072, 1.062, 1.0511, 1.0401, 1.0298, 1.0206, 1.0127, 1.0063, 1.0013, 0.9977, 0.9952, 0.9938, 0.9931, 0.9931, 0.9935, 0.9942, 0.995, 0.9959, 0.9968, 1); --smooth: linear(0, 0.0417, 0.1358, 0.2504, 0.3673, 0.4764, 0.5733, 0.6565, 0.7261, 0.7834, 0.8299, 0.8672, 0.8968, 0.9202, 0.9385, 0.9528, 0.9638, 0.9724, 0.979, 0.984, 0.9879, 0.9908, 0.9931, 0.9948, 1); }
-}
-@keyframes pop-spring { from { transform: translateY(18px) scale(0.84); } to { transform: none; } }
-@keyframes pop-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop-out { to { opacity: 0; transform: translateY(8px) scale(0.94); } }
-@keyframes fade-out { to { opacity: 0; } }
-@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
-@keyframes drawer-out { to { transform: translateX(-100%); } }
-
-/* 가운데에 뜨는 창 */
-dialog:not(.drawer):not(.rv-lightbox)[open] { animation: pop-spring 0.75s var(--spring) both, pop-fade 0.22s ease-out both; }
-dialog:not(.drawer):not(.rv-lightbox)[data-closing] { animation: pop-out 0.19s cubic-bezier(0.4, 0, 1, 1) both; }
-/* 사진 크게 보기: 배경은 그대로, 사진만 튀어나와요 */
-.rv-lightbox[open] { animation: pop-fade 0.25s ease-out both; }
-.rv-lightbox[open] .rv-lb-fig { animation: pop-spring 0.75s var(--spring) both; }
-.rv-lightbox[data-closing] { animation: fade-out 0.19s ease-in both; }
-.rv-lightbox[data-closing] .rv-lb-fig { animation: pop-out 0.19s ease-in both; }
-/* 왼쪽 메뉴: 미끄러지듯 */
-dialog.drawer[open] { animation: drawer-in 0.55s var(--smooth) both; }
-dialog.drawer[data-closing] { animation: drawer-out 0.24s cubic-bezier(0.4, 0, 1, 1) both; }
-/* 뒤 배경은 천천히 어두워지고 밝아져요 */
-dialog[open]::backdrop { animation: pop-fade 0.3s ease-out both; }
-dialog[data-closing]::backdrop { animation: fade-out 0.22s ease-in both; }
-/* 취소 완료 화면 (체크 표시) */
-.cp-done:not([hidden]) { animation: pop-spring 0.7s var(--spring) both, pop-fade 0.2s ease-out both; }
-
-/* ===== 화면 넘김: 깜빡이지 않고 부드럽게 겹쳐 바뀌어요 (크롬·사파리 최신) ===== */
-html { background: var(--bg); }   /* 새 화면을 그리기 전 잠깐 보이는 흰 바탕 방지 (어두운 모드) */
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: vt-out 0.2s ease-in both; }
-::view-transition-new(root) { animation: vt-in 0.38s var(--smooth) both; }
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
-/* 위쪽 막대(로고·뒤로 가기)는 화면이 바뀌어도 그대로 있어요 */
-.topbar { view-transition-name: topbar; }
-::view-transition-group(topbar) { animation-duration: 0.3s; }
-/* 화면 안에서 내용이 나중에 채워질 때도 살짝 나타나게 */
-@keyframes soft-in { from { opacity: 0; } }

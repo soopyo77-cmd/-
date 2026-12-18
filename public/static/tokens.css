@@ -1,0 +1,53 @@
+/* =====================================================================
+   디자인 변수 — 색·글씨·모서리·움직임 값은 모두 이 파일 한 곳에서만 정해요.
+   (다른 css 파일에는 색 숫자를 직접 적지 않고 var(--이름)으로 가져다 써요)
+   ===================================================================== */
+:root {
+  /* 색: 따뜻한 아이보리 · 베이지 · 먹색 · 로즈 · 샴페인 */
+  --bg: #FBF8F4;           /* 바탕 아이보리 */
+  --paper: #FFFFFF;        /* 카드 면 */
+  --surface: #F1E9E0;      /* 베이지 면 (보조 버튼·안내 칸) */
+  --fg: #2B2623;           /* 글씨 먹색 */
+  --muted: #766B64;        /* 보조 글씨 */
+  --line: #E6DCD2;         /* 가는 선 */
+  --accent: #8E5F52;       /* 포인트 로즈 (글씨·아이콘) */
+  --accent-soft: #EBD9D2;  /* 연한 로즈 (강조 칸) */
+  --accent-bar: #DCC5BC;   /* 그래프 막대 */
+  --gold: #B8975A;         /* 샴페인 (가는 선 장식에만) */
+  --ink: #2B2623;          /* 큰 버튼 바탕 */
+  --ink-2: #3A3430;
+  --on-ink: #FBF8F4;       /* 큰 버튼 글씨 */
+  --bubble: #F1E9E0;       /* 말풍선·옅은 칸 */
+  --overlay: rgb(43 38 35 / 0.55);
+  --ok: #2E7D58;  --ok-soft: #E3F0E8;
+  --bad: #B3261E; --bad-soft: #F8E3E0;
+  /* 예전 이름 호환 (값은 모두 위와 같은 단색) */
+  --rose-1: var(--accent); --rose-2: var(--accent); --grad: var(--accent);
+  --btn-1: var(--ink); --btn-2: var(--ink); --glow: transparent;
+  /* 글씨 */
+  --body: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --round: var(--body);
+  --serif: "Cormorant Garamond", "Times New Roman", serif;
+  /* 모서리 */
+  --card-r: 24px;   /* 카드 */
+  --r-ctl: 16px;    /* 버튼·입력칸·선택 칸 */
+  --r-pill: 999px;  /* 알약 */
+  /* 움직임 (손님이 폰에서 '동작 줄이기'를 켜도 똑같이 보여요: 끄는 규칙을 넣지 않아요) */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: var(--ease); --smooth: var(--ease); --ease-out: var(--ease);
+  --t-page: 0.22s;    /* 화면 전환 */
+  --t-press: 0.12s;   /* 버튼 누르면 작아짐 */
+  --t-fill: 0.18s;    /* 선택하면 배경색만 부드럽게 */
+  --rise: 8px;        /* 카드가 올라오는 거리 */
+  --stagger: 0.04s;   /* 카드 사이 간격 */
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1C1816; --paper: #26211E; --surface: #302A26; --fg: #F3ECE6; --muted: #B3A69C; --line: #3C342F;
+    --accent: #D6A998; --accent-soft: #3B2C27; --accent-bar: #5A4339; --gold: #C7A66A;
+    --ink: #F3ECE6; --ink-2: #E4DAD2; --on-ink: #1C1816; --bubble: #302A26; --overlay: rgb(0 0 0 / 0.6);
+    --ok: #74D3A3; --ok-soft: #173327; --bad: #F2A29B; --bad-soft: #3D1D1A;
+    color-scheme: dark;
+  }
+}

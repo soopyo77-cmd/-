@@ -84,7 +84,7 @@ document.getElementById("waitForm").addEventListener("submit", async e => {
     if (!r.ok) throw new Error(data.error || "신청하지 못했어요. 다시 눌러 주세요.");
     const label = sel.options[sel.selectedIndex].textContent.replace(/ \(.*\)$/, "");
     show("ok", data.already ? "이미 신청돼 있어요. 자리가 나면 문자로 알려드릴게요."
-      : `🔔 신청됐어요. ${label} 자리가 나면 문자로 알려드릴게요.`);
+      : `신청됐어요. ${label} 자리가 나면 문자로 알려드릴게요.`);
   } catch (err) {
     show("err", err instanceof TypeError ? "인터넷 연결을 확인하고 다시 눌러 주세요." : err.message);
   } finally { btn.disabled = false; btn.textContent = "빈자리 알림 신청"; }
