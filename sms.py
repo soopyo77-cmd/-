@@ -32,6 +32,10 @@ def my_link_line(b):
     return f"예약 내역 확인하기 👉🏻 {SHOP['site_url']}/my/{b['token']}" if b.get("token") else ""
 
 
+# 손님에게 가는 문자에는 가게 전화번호를 넣지 않아요 (전화 대신 링크·카카오톡 채널로 안내)
+INQUIRY_LINE = "문의는 카카오톡 채널로 남겨 주세요."
+
+
 # 아래 문장은 카카오 알림톡 템플릿(심사용)과 똑같이 맞춰 두었어요.
 # 글자를 바꾸면 카카오에 템플릿을 다시 심사받아야 해요.
 def confirm_text(b):
@@ -48,8 +52,8 @@ def confirm_text(b):
         lines.append(f"▶ 예약번호: {b['code']}")
     lines += [f"▶ 주소: {SHOP['address']}", ""]
     if b.get("token"):
-        lines.append(my_link_line(b))
-    lines.append(f"변경·취소 문의: {SHOP['phone']}")
+        lines += [my_link_line(b), "변경·취소는 위 링크에서 직접 하실 수 있어요."]
+    lines.append(INQUIRY_LINE)
     return "\n".join(lines)
 
 
@@ -77,7 +81,7 @@ def change_text(b, old):
         lines.append(f"▶ 예약번호: {b['code']}")
     if b.get("token"):
         lines += ["", my_link_line(b)]
-    lines.append(f"문의: {SHOP['phone']}")
+    lines.append(INQUIRY_LINE)
     return "\n".join(lines)
 
 
@@ -104,7 +108,7 @@ def waitlist_text(w, start=None):
         "먼저 예약하시는 분께 자리가 돌아가요.",
         "",
         f"예약하기 👉🏻 {link}",
-        f"문의: {SHOP['phone']}",
+        INQUIRY_LINE,
     ])
 
 

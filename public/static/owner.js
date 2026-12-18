@@ -502,7 +502,8 @@ function card(b) {
   const top = document.createElement("div"); top.className = "card-top";
   const t = document.createElement("span"); t.className = "t"; t.textContent = b.time_label;
   const who = document.createElement("span"); who.className = "who"; who.textContent = b.name;
-  top.append(t, who, tag(b.source === "phone" ? "전화" : "온라인", b.source === "phone" ? "gray" : ""));
+  top.append(t, who);
+  if (b.source === "phone") top.append(tag("전화", "gray"));
   if (b.status === "canceled") top.append(tag("취소됨", "cancel"));
   if (b.status === "noshow") top.append(tag("노쇼", "cancel"));
   if (b.noshow_count) top.append(tag(`⚠ 노쇼 ${b.noshow_count}회`, "warn"));
