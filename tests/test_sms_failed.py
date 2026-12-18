@@ -59,3 +59,13 @@ def test_resend_that_fails_again_shows_again(client, monkeypatch):
 def test_message_actions_need_owner_login(client):
     assert client.post("/api/owner/messages/1/resend").status_code == 401
     assert client.post("/api/owner/messages/1/handled").status_code == 401
+
+
+def test_no_shop_phone_in_any_customer_text(client):
+    import sms
+    from config import SHOP
+    b = {"name": "가짜", "menu": "gel_one", "designer": "suah", "date": "2026-12-20", "start": 600, "code": "ABC123", "token": "tok"}
+    w = {"name": "가짜", "date": "2026-12-20", "menu": "gel_one"}
+    texts = [sms.confirm_text(b), sms.cancel_text(b), sms.change_text(b, b), sms.remind_text(b), sms.waitlist_text(w, 600), sms.waitlist_text(w)]
+    for t in texts:
+        assert SHOP["phone"] not in t and "tel:" not in t

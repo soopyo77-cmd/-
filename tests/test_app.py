@@ -268,7 +268,8 @@ def test_real_address_and_phone_in_messages(client):
     shop = client.get("/api/config").get_json()["shop"]
     assert shop["phone"] == "0507-1480-1136" and "동탄순환대로 127-9" in shop["address"]
     sms_text = client.post("/api/bookings", json=booking(client.app_module)).get_json()["sms"]
-    assert "0507-1480-1136" in sms_text and "우성애비뉴타워 3층 310호" in sms_text
+    assert "0507-1480-1136" not in sms_text and "우성애비뉴타워 3층 310호" in sms_text  # 문자에는 전화번호 없음
+    assert "위 링크에서 직접" in sms_text and "카카오톡 채널" in sms_text
 
 
 def test_vercel_rewritten_api_path_is_restored(client):
@@ -574,7 +575,8 @@ def test_message_templates_match_kakao_drafts(client):
         f"▶ 예약번호: {code}\n"
         "▶ 주소: 경기 화성시 동탄구 동탄순환대로 127-9 우성애비뉴타워 3층 310호\n\n"
         f"예약 내역 확인하기 👉🏻 https://tnl-booking.vercel.app/my/{token}\n"
-        "변경·취소 문의: 0507-1480-1136")
+        "변경·취소는 위 링크에서 직접 하실 수 있어요.\n"
+        "문의는 카카오톡 채널로 남겨 주세요.")
     login(client)
     b = client.get(f"/api/owner/bookings?date={open_day(am)}").get_json()["bookings"][0]
     text = client.post(f"/api/owner/bookings/{b['id']}/remind").get_json()["sms"]
