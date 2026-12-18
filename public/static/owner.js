@@ -507,6 +507,12 @@ function card(b) {
   if (b.status === "noshow") top.append(tag("노쇼", "cancel"));
   if (b.noshow_count) top.append(tag(`⚠ 노쇼 ${b.noshow_count}회`, "warn"));
   if (b.reviewed) top.append(tag("★ 리뷰 완료"));
+  if (b.sms_failed) {
+    // 문자가 안 나간 예약: 누르면 아래 '보낸 문자'에서 이유를 보고 처리할 수 있어요
+    const f = document.createElement("button"); f.type = "button"; f.className = "tag smsfail";
+    f.textContent = "문자 안 나감"; f.addEventListener("click", () => showSms(b.id));
+    top.append(f);
+  }
   const meta = document.createElement("div"); meta.className = "meta";
   meta.textContent = `${b.menu_name} · ${b.price} · ${b.phone}` + (b.code ? ` · 예약번호 ${b.code}` : "") + (b.memo ? ` · 요청: ${b.memo}` : "");
   const row = document.createElement("div"); row.className = "row";
@@ -576,14 +582,40 @@ function renderSms() {
   $("smsBox").hidden = false;
   const list = $("smsList"); list.innerHTML = "";
   for (const m of b.messages) {
-    const ph = document.createElement("div"); ph.className = "phone";
+    const ph = document.createElement("div"); ph.className = "phone" + (m.status === "failed" ? " failed" : "");
     const from = document.createElement("span"); from.className = "from";
-    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림", change: "예약 변경" }[m.kind] || "문자") + (m.status === "practice" ? " · 연습(실제 발송 안 함)" : "");
+    const state = { practice: " · 연습(실제 발송 안 함)", failed: " · 문자 안 나감", handled: " · 직접 연락함", resent: " · 다시 보냄" }[m.status] || "";
+    from.textContent = `받는 사람: ${m.phone} · ` + ({ confirm: "예약 확정", cancel: "예약 취소", remind: "방문 알림", change: "예약 변경" }[m.kind] || "문자") + state;
     const bub = document.createElement("div"); bub.className = "bubble"; bub.textContent = m.text;
     const st = document.createElement("span"); st.className = "stamp"; st.textContent = m.sent_at.replace("T", " ").slice(0, 16);
     ph.append(from, bub, st);
+    if (m.status === "failed") ph.append(failedBox(m));
     list.append(ph);
   }
+}
+
+// 안 나간 문자: 이유 + 직접 연락했어요 / 다시 보내기
+function failedBox(m) {
+  const box = document.createElement("div"); box.className = "sms-fail";
+  const why = document.createElement("p");
+  why.textContent = "이 문자는 손님에게 가지 않았어요. 이유: " + (m.error || "알 수 없어요") + " 손님이 예약 내용을 모를 수 있으니 전화나 다시 보내기로 알려 주세요.";
+  const row = document.createElement("div"); row.className = "row";
+  const act = (label, url, okMsg, cls) => {
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn small " + cls; btn.textContent = label;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try { await api(url, { method: "POST" }); showStatus($("ownerStatus"), "ok", okMsg); }
+      catch (e) { showStatus($("ownerStatus"), "err", e.message); }
+      loadLedger();
+    });
+    return btn;
+  };
+  row.append(
+    act("다시 보내기", `/api/owner/messages/${m.id}/resend`, "문자를 다시 보냈어요.", ""),
+    act("직접 연락했어요", `/api/owner/messages/${m.id}/handled`, "직접 연락한 것으로 표시했어요.", "ghost"),
+  );
+  box.append(why, row);
+  return box;
 }
 
 // ===== 예약 시간 변경 (전화로 "시간 바꿔 주세요" 할 때) =====

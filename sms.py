@@ -122,8 +122,9 @@ def send_sms(conn, booking_id, kind, phone, text, now, send_at=None):
     except Exception as e:  # 문자 실패가 예약 자체를 막으면 안 돼요
         result = SendResult(status="failed", error=type(e).__name__)
     conn.execute(
-        "INSERT INTO messages (booking_id, kind, phone, text, status, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (booking_id, kind, phone, text, result.status, now.isoformat(timespec="seconds")),
+        "INSERT INTO messages (booking_id, kind, phone, text, status, sent_at, error) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (booking_id, kind, phone, text, result.status, now.isoformat(timespec="seconds"),
+         (result.error or "")[:200] or None),
     )
     # 서버 기록(로그)에는 번호를 가리고 문자 내용은 남기지 않아요 (개인정보 보호)
     label = "문자 연습" if result.status == "practice" else f"문자 {result.status}"

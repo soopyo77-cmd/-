@@ -27,7 +27,8 @@ def row_to_dict(conn, r):
     b = dict(r)
     b.update(booking_summary(b))
     b["messages"] = conn.fetchall(
-        "SELECT kind, phone, text, status, sent_at FROM messages WHERE booking_id = ? ORDER BY id", (r["id"],))
+        "SELECT id, kind, phone, text, status, sent_at, error FROM messages WHERE booking_id = ? ORDER BY id", (r["id"],))
+    b["sms_failed"] = sum(1 for m in b["messages"] if m["status"] == "failed")
     today = core.now_kst().date()
     b["reviewed"] = bool(conn.fetchone("SELECT id FROM reviews WHERE booking_id = ?", (r["id"],)))
     b["review_qr"] = (b["status"] == "booked" and not b["reviewed"]
@@ -256,6 +257,40 @@ def api_remind(booking_id):
         text = sms.remind_text(b)
         sms.send_sms(conn, booking_id, "remind", b["phone"], text, core.now_kst())
         return jsonify(ok=True, sms=text)
+    finally:
+        conn.close()
+
+
+def _failed_message(conn, message_id):
+    return conn.fetchone("SELECT * FROM messages WHERE id = ?", (message_id,))
+
+
+@bp.post("/api/owner/messages/<int:message_id>/handled")
+@owner_required
+def api_message_handled(message_id):
+    """'문자 안 나감'을 사장님이 직접 연락해서 처리했다고 표시해요."""
+    conn = database.connect()
+    try:
+        done = conn.execute("UPDATE messages SET status = 'handled' WHERE id = ? AND status = 'failed'", (message_id,)).rowcount
+        if not done:
+            return jsonify(error="이미 처리됐거나 실패한 문자가 아니에요."), 409
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@bp.post("/api/owner/messages/<int:message_id>/resend")
+@owner_required
+def api_message_resend(message_id):
+    """안 나간 문자를 한 번 다시 보내요. 먼저 '다시 보냄'으로 바꿔 둬서 두 번 눌러도 한 번만 나가요."""
+    conn = database.connect()
+    try:
+        m = _failed_message(conn, message_id)
+        claimed = conn.execute("UPDATE messages SET status = 'resent' WHERE id = ? AND status = 'failed'", (message_id,)).rowcount
+        if not m or not claimed:
+            return jsonify(error="이미 처리됐거나 실패한 문자가 아니에요."), 409
+        status = sms.send_sms(conn, m["booking_id"], m["kind"], m["phone"], m["text"], core.now_kst())
+        return jsonify(ok=True, status=status)
     finally:
         conn.close()
 
