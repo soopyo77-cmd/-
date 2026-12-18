@@ -1,12 +1,13 @@
 """문자 보내기.
 
 1단계(지금): 실제로 보내지 않고 '연습'으로 기록만 남겨요.
-4단계: send_sms() 안쪽만 문자 발송 회사(솔라피 등) 코드로 바꾸면 돼요.
+실제 업체 연결은 sms_providers/ 쪽에서 해요 (docs/sms-provider.md). 이 파일은 문구와 기록만 맡아요.
 """
 
 from datetime import datetime
 
 from config import SHOP, designer_of, menu_of
+from sms_providers import SendResult, get_provider
 
 WEEK = ["월", "화", "수", "목", "금", "토", "일"]  # 파이썬 weekday() 순서
 
@@ -113,13 +114,18 @@ def mask_phone(phone):
     return f"{parts[0]}-****-{parts[-1]}" if len(parts) == 3 else "***"
 
 
-def send_sms(conn, booking_id, kind, phone, text, now):
-    """문자를 보내고 기록을 남겨요. 지금은 연습 모드라 기록만 해요."""
-    status = "practice"
+def send_sms(conn, booking_id, kind, phone, text, now, send_at=None):
+    """문자를 보내고 기록을 남겨요. 어떤 업체로 보낼지는 sms_providers가 정해요 (기본: 연습 모드, 기록만)."""
+    provider = get_provider()
+    try:
+        result = provider.send_text(phone, text, send_at)
+    except Exception as e:  # 문자 실패가 예약 자체를 막으면 안 돼요
+        result = SendResult(status="failed", error=type(e).__name__)
     conn.execute(
         "INSERT INTO messages (booking_id, kind, phone, text, status, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (booking_id, kind, phone, text, status, now.isoformat(timespec="seconds")),
+        (booking_id, kind, phone, text, result.status, now.isoformat(timespec="seconds")),
     )
     # 서버 기록(로그)에는 번호를 가리고 문자 내용은 남기지 않아요 (개인정보 보호)
-    print(f"[문자 연습] {kind} → {mask_phone(phone)}", flush=True)
-    return status
+    label = "문자 연습" if result.status == "practice" else f"문자 {result.status}"
+    print(f"[{label}] {kind} → {mask_phone(phone)}", flush=True)
+    return result.status
