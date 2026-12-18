@@ -8,10 +8,12 @@ import os
 
 from .base import SendResult, SmsProvider
 from .practice import PracticeProvider
+from .practice_fail import PracticeFailProvider
 
 # 새 업체를 붙이면 여기에 한 줄 추가: "solapi": SolapiProvider
 REGISTRY = {
     "practice": PracticeProvider,
+    "practice_fail": PracticeFailProvider,  # 시험용: 늘 실패로 기록 (실제 발송 없음)
 }
 
 _cache = {}

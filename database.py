@@ -183,6 +183,7 @@ def init_db():
         add_lookup_columns(db)
         add_reviews_table(db)
         add_extra_tables(db)
+        add_message_error_column(db)
     finally:
         db.close()
     _initialized = True
@@ -200,6 +201,17 @@ def add_lookup_columns(db):
             pass  # SQLite: 이미 있으면 여기로 와요
     db.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_token ON bookings(token)")
     db.conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_code ON bookings(code)")
+
+
+def add_message_error_column(db):
+    """문자가 안 나갔을 때 이유를 적어 두는 칸(error)을 기존 장부에도 추가해요."""
+    try:
+        if db.postgres:
+            db.conn.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS error TEXT")
+        else:
+            db.conn.execute("ALTER TABLE messages ADD COLUMN error TEXT")
+    except Exception:
+        pass  # SQLite: 이미 있으면 여기로 와요
 
 
 def add_reviews_table(db):

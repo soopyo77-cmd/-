@@ -542,3 +542,9 @@ html { background: var(--bg); }   /* 새 화면을 그리기 전 잠깐 보이�
 ::view-transition-group(topbar) { animation-duration: 0.3s; }
 /* 화면 안에서 내용이 나중에 채워질 때도 살짝 나타나게 */
 @keyframes soft-in { from { opacity: 0; } }
+
+/* 문자 안 나감 표시 (차분한 로즈 톤) */
+.tag.smsfail, .site .tag.smsfail { border: 1px solid var(--accent); background: var(--paper); color: var(--accent); font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+.phone.failed { border-color: var(--accent); }
+.sms-fail { margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--fg); display: flex; flex-direction: column; gap: 8px; }
+.sms-fail p { margin: 0; font-size: 0.86rem; line-height: 1.5; word-break: keep-all; }
