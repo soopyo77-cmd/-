@@ -19,6 +19,7 @@ async function api(path, options = {}) {
 
 // ===== 로그인 =====
 function showLogin() {
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
   $("loginBox").hidden = false; $("loginLogo").hidden = false; $("topBar").hidden = true;
   $("ownerView").hidden = true; $("logoutBtn").hidden = true; $("sideNav").hidden = true;
 }
@@ -34,11 +35,11 @@ async function showOwner() {
     formStarted = true;
     try { await BookingForm.start({
       endpoint: "/api/owner/bookings",
-      agreeChecked: true,    // 동의 칸은 항상 체크해 둬요
+      agreeChecked: false,   // 손님에게 동의를 받은 뒤 직접 체크해요
       onStartUnavailable(start) { aiStartTaken = start; },
       onDone(result) {
         showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
-        closeForm();
+        closeAdd();
         $("callText").value = "";
         loadLedger();
       }
@@ -74,7 +75,8 @@ const MAX_LISTEN_MS = 3 * 60 * 1000;
 function setMic(state) {  // "off" | "starting" | "on"
   const btn = $("micBtn"), tip = $("micTip");
   btn.classList.toggle("listening", state !== "off");
-  btn.textContent = state === "on" ? "🎙 듣고 있어요… 말씀하세요" : state === "starting" ? "🎙 마이크 켜는 중…" : "🎤 음성으로 채우기";
+  btn.classList.toggle("ghost", state === "off");
+  btn.textContent = state === "on" ? "🎙 듣고 있어요… 말씀하세요" : state === "starting" ? "🎙 마이크 켜는 중…" : "🎤 말로 입력하기";
   btn.setAttribute("aria-pressed", String(state !== "off"));
   tip.hidden = state === "off";
 }
@@ -104,13 +106,13 @@ function startOnce() {
   clearTimeout(startWatch);
   startWatch = setTimeout(() => {
     if (wantListen && $("micBtn").textContent.includes("켜는 중"))
-      stopListening("마이크가 켜지지 않았어요. 마이크 허용을 확인하고 다시 눌러 주세요. 안 되면 통화 내용 칸을 누르고 키보드의 🎤(받아쓰기)로 말해도 돼요.");
+      stopListening("마이크가 켜지지 않았어요. 마이크 허용을 확인하고 다시 눌러 주세요. 안 되면 내용 칸을 누르고 키보드의 🎤(받아쓰기)로 말해도 돼요.");
   }, 5000);
 }
 
 if (!Recognition) {
   $("micBtn").disabled = true;
-  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시·PC는 크롬에서 열어 주세요. (카카오톡 안에서 열면 안 돼요) 키보드의 🎤 받아쓰기로 통화 내용 칸에 말해도 돼요.");
+  showStatus($("voiceStatus"), "info", "이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 갤럭시·PC는 크롬에서 열어 주세요. (카카오톡 안에서 열면 안 돼요) 키보드의 🎤 받아쓰기로 내용 칸에 말해도 돼요.");
 } else {
   rec = new Recognition();
   rec.lang = "ko-KR";
@@ -164,7 +166,14 @@ if (!Recognition) {
   });
 }
 
-// ===== 전화 예약 양식 =====
+// ===== 예약 추가 창 =====
+$("addOpen").addEventListener("click", () => { if (!$("addDialog").open) $("addDialog").showModal(); });
+$("addClose").addEventListener("click", () => $("addDialog").close());
+$("addDialog").addEventListener("close", () => { if (wantListen) stopListening(); });  // 창을 닫으면 마이크도 꺼요
+// 저장한 뒤: 양식을 접고 창을 닫아요
+function closeAdd() { closeForm(); $("voiceStatus").hidden = true; $("addDialog").close(); }
+
+// ===== 직접 입력 양식 =====
 function openForm() {
   BookingForm.reset();
   if (ownerDate) {
@@ -203,12 +212,12 @@ $("autoBtn").addEventListener("click", () => fillFromText(false));
 async function fillFromText(fromMic) {
   const text = $("callText").value.trim();
   const status = $("voiceStatus");
-  if (!text) { showStatus(status, "err", "통화 내용을 먼저 붙여넣거나 🎤로 말해 주세요."); $("callText").focus(); return; }
+  if (!text) { showStatus(status, "err", "문자나 통화 내용을 먼저 붙여넣거나 🎤로 말해 주세요."); $("callText").focus(); return; }
   if (wantListen && rec) { wantListen = false; try { rec.stop(); } catch (e) { /* 이미 꺼져 있어요 */ } setMic("off"); }
   const btn = $("autoBtn");
   btn.disabled = true;
   btn.textContent = aiOn ? "AI가 읽는 중…" : "읽는 중…";
-  showStatus(status, "info", aiOn ? "AI가 통화 내용을 읽고 있어요. 몇 초 걸려요." : "통화 내용에서 예약 칸을 찾고 있어요.");
+  showStatus(status, "info", aiOn ? "AI가 내용을 읽고 있어요. 몇 초 걸려요." : "내용에서 예약 칸을 찾고 있어요.");
   try {
     const r = await api("/api/owner/parse", { method: "POST", body: JSON.stringify({ text }) });
     const f = r.fields || {};
@@ -223,7 +232,7 @@ async function fillFromText(fromMic) {
     }
     // 빠진 칸이 있거나 시간이 찼으면 예약 칸을 펼쳐서 직접 고르게 해요
     const notes = [];
-    if (missing.length) notes.push(`통화에서 못 찾은 칸: ${missing.join(", ")} — 직접 골라 주세요.`);
+    if (missing.length) notes.push(`내용에서 못 찾은 칸: ${missing.join(", ")} — 직접 골라 주세요.`);
     if (aiStartTaken !== null) notes.push(`${hhmmLabel(aiStartTaken)}은 이미 예약이 있거나 시술이 영업시간 안에 안 끝나서 비워뒀어요.`);
     notes.push("나머지 칸은 채워뒀어요. 확인 후 동의 체크하고 [예약하기]를 눌러 주세요.");
     if (fromMic) notes.unshift("받아 적은 내용으로 예약 칸을 채웠어요.");
@@ -258,8 +267,8 @@ function openAiDialog(f) {
     const dd = document.createElement("dd"); dd.textContent = v;
     dl.append(dt, dd);
   }
-  $("aiAgree").checked = true;
-  $("aiConfirm").disabled = false;
+  $("aiAgree").checked = false;   // 손님에게 동의를 받은 뒤 직접 체크해요
+  $("aiConfirm").disabled = true;
   $("aiDialogStatus").hidden = true;
   $("aiDialog").showModal();
 }
@@ -284,10 +293,9 @@ $("aiConfirm").addEventListener("click", async () => {
     $("aiDialog").close();
     aiFields = null;
     BookingForm.reset();
-    closeForm();
+    closeAdd();
     $("callText").value = "";
     showStatus($("ownerStatus"), "ok", `${result.booking.date_label} ${result.booking.time_label} 예약을 저장했고, 손님에게 예약 문자를 보냈어요.`);
-    showStatus($("voiceStatus"), "ok", `✨ ${result.booking.date_label} ${result.booking.time_label} 예약을 잡았어요.`);
     loadLedger();
   } catch (err) {
     showStatus($("aiDialogStatus"), "err", err.message + " [고치기]를 눌러 직접 바꿔 주세요.");
@@ -309,6 +317,13 @@ function shiftMonth(m, delta) {
   const d = new Date(y, mo - 1 + delta, 1);
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 }
+
+function shiftDate(iso, delta) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const x = new Date(y, m - 1, d + delta);
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
+function showLedgerTop() { $("ledgerBox").scrollIntoView({ behavior: "smooth", block: "start" }); }
 
 async function loadMonth() {
   if (!calMonth) return;
@@ -362,20 +377,25 @@ function renderCalendar() {
     if (n) { const c = document.createElement("span"); c.className = "cal-count"; c.textContent = n + "건"; b.append(c); }
     else if (closed) { const c = document.createElement("span"); c.className = "cal-off"; c.textContent = "휴무"; b.append(c); }
     else if (vacation) { const c = document.createElement("span"); c.className = "cal-off"; c.textContent = "휴가"; b.append(c); }
-    b.addEventListener("click", () => { ownerDate = date; loadLedger(); });
+    b.addEventListener("click", () => { ownerDate = date; loadLedger(); showLedgerTop(); });
     grid.append(b);
   }
 }
 
 $("calPrev").addEventListener("click", () => { calMonth = shiftMonth(calMonth, -1); renderCalendar(); loadMonth(); });
 $("calNext").addEventListener("click", () => { calMonth = shiftMonth(calMonth, 1); renderCalendar(); loadMonth(); });
-$("calToday").addEventListener("click", () => { ownerDate = monthInfo.today || null; calMonth = ownerDate ? ym(ownerDate) : null; loadLedger(); });
+$("dayPrev").addEventListener("click", () => { if (ownerDate) { ownerDate = shiftDate(ownerDate, -1); loadLedger(); } });
+$("dayNext").addEventListener("click", () => { if (ownerDate) { ownerDate = shiftDate(ownerDate, 1); loadLedger(); } });
+$("dayToday").addEventListener("click", () => { ownerDate = monthInfo.today || null; calMonth = ownerDate ? ym(ownerDate) : null; loadLedger(); });
 
+let ledgerReq = 0;   // 날짜를 빠르게 넘길 때 늦게 온 대답이 화면을 되돌리지 않게
 async function loadLedger() {
+  const req = ++ledgerReq;
   const cfg = BookingForm.getConfig();
   if (!ownerDate && cfg) ownerDate = cfg.days[0].date;
   try {
     const data = await api("/api/owner/bookings?date=" + encodeURIComponent(ownerDate || ""));
+    if (req !== ledgerReq) return;
     ownerDate = data.date;
     if (!calMonth || ym(ownerDate) !== calMonth) calMonth = ym(ownerDate);
     bookings = data.bookings;
@@ -385,10 +405,14 @@ async function loadLedger() {
     loadMonth();
     loadWeek();
     renderSms();
-  } catch (e) { if (!$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
+  } catch (e) { if (req === ledgerReq && !$("ownerView").hidden) showStatus($("ownerStatus"), "err", e.message); }
 }
 
-// ===== 주간 매출 그래프 (고른 날짜가 들어 있는 월~일) =====
+// ===== 주간 매출 그래프 (매출 메뉴. 처음에는 고른 날짜가 들어 있는 주) =====
+let weekDate = null;   // 매출 화면에서 넘겨 본 주 (null이면 고른 날짜의 주)
+let weekReq = 0;
+$("weekPrev").addEventListener("click", () => { weekDate = shiftDate(weekDate || ownerDate, -7); loadWeek(); });
+$("weekNext").addEventListener("click", () => { weekDate = shiftDate(weekDate || ownerDate, 7); loadWeek(); });
 const WEEK_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 function wonShort(n) {
   if (!n) return "0";
@@ -397,8 +421,10 @@ function wonShort(n) {
 }
 async function loadWeek() {
   if (!ownerDate) return;
+  const req = ++weekReq;
   let data;
-  try { data = await api("/api/owner/week?date=" + encodeURIComponent(ownerDate)); } catch { return; }
+  try { data = await api("/api/owner/week?date=" + encodeURIComponent(weekDate || ownerDate)); } catch { return; }
+  if (req !== weekReq) return;
   const md = d => { const [, m, dd] = d.split("-").map(Number); return `${m}/${dd}`; };
   $("weekRange").textContent = `${md(data.days[0].date)} – ${md(data.days[6].date)}`;
   $("weekTotal").textContent = data.total.toLocaleString("ko-KR") + "원";
@@ -422,7 +448,7 @@ async function loadWeek() {
     track.append(amt, bar);
     const lab = document.createElement("span"); lab.className = "wk-day"; lab.textContent = WEEK_DAYS[i];
     col.append(track, lab);
-    col.addEventListener("click", () => { ownerDate = d.date; loadLedger(); });
+    col.addEventListener("click", () => { ownerDate = d.date; loadLedger(); goView("main"); });
     chart.append(col);
   });
 }
@@ -441,19 +467,28 @@ function renderLedger() {
   const live = bookings.filter(b => b.status === "booked");
   const menuPrice = id => (cfg.menu.find(m => m.id === id) || { price: 0 }).price;
   const sales = live.reduce((s, b) => s + menuPrice(b.menu), 0);
+  const isToday = ownerDate === (monthInfo.today || cfg.days[0].date);
+  const next = live.find(b => !b.started) || (isToday ? null : live[0]);  // 오늘은 아직 시작 안 한 첫 예약
   const stats = $("stats"); stats.innerHTML = "";
-  for (const [k, v] of [["예약", live.length + "건"], ["예상 매출", sales.toLocaleString("ko-KR") + "원"], ["전화 예약", live.filter(b => b.source === "phone").length + "건"]]) {
+  for (const [k, v] of [["예약", live.length + "건"], ["예상 매출", sales.toLocaleString("ko-KR") + "원"], [isToday ? "다음 예약" : "첫 예약", next ? hhmmLabel(next.start) : "없음"]]) {
     const s = document.createElement("span"); s.className = "stat"; s.textContent = k;
     const bb = document.createElement("b"); bb.textContent = v; s.append(bb); stats.append(s);
   }
 
   const ledger = $("ledger"); ledger.innerHTML = "";
-  if (day && day.closed) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "휴무일이에요."; ledger.append(p); return; }
+  if (day && day.closed) {  // 휴무일로 등록해도 남겨 둔 예약이 있으면 아래에 그대로 보여줘요
+    const p = document.createElement("p"); p.className = "empty";
+    p.textContent = bookings.length ? "휴무일이에요. 이미 받은 예약이 남아 있어요." : "휴무일이에요."; ledger.append(p);
+    if (!bookings.length) return;
+  }
+  const columns = document.createElement("div"); columns.className = "by-designer"; ledger.append(columns);
   for (const d of cfg.designers) {
-    const h = document.createElement("h3"); h.textContent = d.name; ledger.append(h);
+    const col = document.createElement("div"); columns.append(col);
     const mine = bookings.filter(b => b.designer === d.id);
-    if (!mine.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "예약 없음"; ledger.append(p); continue; }
-    for (const b of mine) ledger.append(card(b));
+    const h = document.createElement("h3"); h.textContent = d.name;
+    const n = document.createElement("span"); n.textContent = mine.filter(b => b.status === "booked").length + "건"; h.append(n); col.append(h);
+    if (!mine.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "예약 없음"; col.append(p); continue; }
+    for (const b of mine) col.append(card(b));
   }
   if (waitlist.length) ledger.append(waitBlock());
 }
@@ -932,7 +967,7 @@ function showNew(list) {
     item.addEventListener("click", () => {
       ownerDate = b.date; loadLedger();
       item.remove(); unseen = Math.max(0, unseen - 1); updateTitle();
-      document.querySelector(".ledger-top").scrollIntoView({ behavior: "smooth", block: "start" });
+      showLedgerTop();
     });
     box.prepend(item);
     if (alertsOn && "Notification" in window && Notification.permission === "granted") {
@@ -1089,16 +1124,17 @@ $("designFile").addEventListener("change", async e => {
 });
 
 
-// ===== 왼쪽 위 메뉴: 예약 관리 / 손님 리뷰 관리 / 메인 화면 관리 =====
+// ===== 왼쪽 위 메뉴: 예약 관리 / 매출 / 손님 리뷰 관리 / 메인 화면 관리 … =====
 // 주소 뒤 #reviews, #home 으로 화면을 나눠요 (뒤로가기 버튼도 돼요). 새 예약 확인·알림은 어느 화면에서든 계속 돌아가요.
 const adminDrawer = $("adminDrawer");
 $("adminMenuBtn").addEventListener("click", () => adminDrawer.showModal());
 $("adminMenuClose").addEventListener("click", () => adminDrawer.close());
 adminDrawer.addEventListener("click", e => { if (e.target === adminDrawer) adminDrawer.close(); });
 function showView() {
-  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
+  const want = { "#sales": "sales", "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
   document.querySelectorAll(".owner-panel").forEach(p => { p.hidden = p.dataset.view !== want; });
   document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.setAttribute("aria-current", a.dataset.go === want ? "page" : "false"));
+  if (want === "sales") { weekDate = null; loadWeek(); }
   if (want === "reviews") loadReviews();
   if (want === "home") loadDesigns();
   if (want === "menu") loadMenuAdmin();
@@ -1106,12 +1142,12 @@ function showView() {
   window.scrollTo(0, 0);
 }
 $("sideOut").addEventListener("click", () => $("logoutBtn").click());
-document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.addEventListener("click", e => {
-  e.preventDefault();
-  const hash = a.dataset.go === "main" ? "" : "#" + a.dataset.go;
+function goView(name) {
+  const hash = name === "main" ? "" : "#" + name;
   if (location.hash !== hash) history.pushState(null, "", location.pathname + hash);
   if (adminDrawer.open) { adminDrawer.close(); setTimeout(showViewSmooth, 200); } else showViewSmooth();  // 메뉴가 닫힌 뒤 화면을 바꿔요
-}));
+}
+document.querySelectorAll("#adminNav a, #sideNavLinks a").forEach(a => a.addEventListener("click", e => { e.preventDefault(); goView(a.dataset.go); }));
 // 관리자 화면 안에서 바꿀 때도 부드럽게 겹쳐 바뀌어요
 // 관리자 메뉴: 선택 표시가 새로 고른 칸으로 미끄러져 가요
 function moveNavIndicator() {
@@ -1128,7 +1164,7 @@ function moveNavIndicator() {
 }
 // 화면은 아래에서 위로 살짝 올라와요 (메뉴는 제자리)
 function viewIndex() {
-  const want = { "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
+  const want = { "#sales": "sales", "#reviews": "reviews", "#home": "home", "#menu": "menu", "#daysoff": "daysoff" }[location.hash] || "main";
   return [...document.querySelectorAll("#sideNavLinks a")].findIndex(a => a.dataset.go === want);
 }
 let shownIndex = viewIndex();

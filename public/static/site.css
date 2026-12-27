@@ -168,7 +168,7 @@ body.site { background: radial-gradient(130% 55% at 50% -8%, var(--glow) 0%, tra
 .site .opt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--rose-1); box-shadow: inset 0 0 0 1px var(--rose-1), 0 8px 20px -14px var(--rose-2); }
 .site .day[aria-pressed="true"], .site .time[aria-pressed="true"], .site .chip.on {
   background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); border-color: transparent; color: #fff; }
-.site .day[aria-pressed="true"] small { color: #fff; opacity: 0.85; }
+.site .day[aria-pressed="true"] small { color: var(--on-accent, #fff); opacity: 0.85; }
 .site .cat { color: var(--accent); letter-spacing: 0.02em; }
 .site .cat::before { content: "✦ "; color: var(--gold); font-size: 0.8em; }
 .site .field input, .site .field textarea, .site select { border-radius: 14px; background: var(--paper); border-color: var(--line); }
